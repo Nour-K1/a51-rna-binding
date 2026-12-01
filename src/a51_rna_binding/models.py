@@ -1,0 +1,112 @@
+"""Models.
+
+Closed-form ridge is the common denominator across every rung of the ablation:
+deterministic, no tuning noise, so a difference between two rows is a difference
+in the information supplied rather than in optimiser luck.  Gradient boosting is
+run on top of the better rungs only.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+
+class Ridge:
+    """Ridge regression via SVD, with standardisation and an intercept.
+
+    Solved through the Gram matrix so that re-solving for another alpha is
+    nearly free, which is what makes the built-in alpha search cheap.
+    """
+
+    def __init__(self, alpha: float = 10.0, standardize: bool = True):
+        self.alpha = alpha
+        self.standardize = standardize
+
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "Ridge":
+        X = np.asarray(X, dtype=np.float64)
+        y = np.asarray(y, dtype=np.float64)
+        self.mu_ = X.mean(axis=0)
+        if self.standardize:
+            self.sd_ = X.std(axis=0)
+            self.sd_[self.sd_ < 1e-8] = 1.0
+        else:
+            self.sd_ = np.ones(X.shape[1])
+        Xc = (X - self.mu_) / self.sd_
+        self.y_mean_ = y.mean()
+        yc = y - self.y_mean_
+
+        # Eigendecomposition of the Gram matrix: O(n p^2) for the product plus
+        # O(p^3) for the decomposition, versus a full SVD of X.  Re-solving for
+        # another alpha is then just a rescale of the eigenvalues.
+        G = Xc.T @ Xc
+        b = Xc.T @ yc
+        evals, V = np.linalg.eigh(G)
+        evals = np.clip(evals, 0.0, None)
+        self._evals, self._V, self._Vtb = evals, V, V.T @ b
+        self._set_alpha(self.alpha)
+        return self
+
+    def _set_alpha(self, alpha: float) -> None:
+        self.alpha = alpha
+        self.coef_ = self._V @ (self._Vtb / (self._evals + alpha))
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        X = np.asarray(X, dtype=np.float64)
+        return ((X - self.mu_) / self.sd_) @ self.coef_ + self.y_mean_
+
+
+def ridge_fit_predict(alpha: float = 10.0):
+    def f(Xtr, ytr, Xte):
+        return Ridge(alpha=alpha).fit(Xtr, ytr).predict(Xte)
+    return f
+
+
+def ridge_cv_fit_predict(alphas=(1, 10, 100, 1000, 10000), val_frac: float = 0.2, seed: int = 0):
+    """Ridge with alpha chosen on a random inner validation slice of the training rows.
+
+    Note: the inner slice is row-random, so it is only used to pick a
+    regularisation strength, never to report a score.
+    """
+    def f(Xtr, ytr, Xte):
+        rng = np.random.default_rng(seed)
+        n = len(Xtr)
+        perm = rng.permutation(n)
+        n_val = max(50, int(n * val_frac))
+        val, sub = perm[:n_val], perm[n_val:]
+        m = Ridge().fit(Xtr[sub], ytr[sub])
+        best, best_r = None, -np.inf
+        for a in alphas:
+            m._set_alpha(a)
+            p = m.predict(Xtr[val])
+            if np.std(p) < 1e-12:
+                continue
+            r = np.corrcoef(p, ytr[val])[0, 1]
+            if np.isfinite(r) and r > best_r:
+                best_r, best = r, a
+        return Ridge(alpha=best if best is not None else 10.0).fit(Xtr, ytr).predict(Xte)
+    return f
+
+
+def gbm_fit_predict(max_iter: int = 400, learning_rate: float = 0.06,
+                    max_leaf_nodes: int = 31, seed: int = 0):
+    """sklearn HistGradientBoosting.
+
+    Used instead of LightGBM, whose macOS wheel needs a libomp that is not
+    installed here; the two are equivalent for our purposes.
+    """
+    from sklearn.ensemble import HistGradientBoostingRegressor
+
+    def f(Xtr, ytr, Xte):
+        m = HistGradientBoostingRegressor(
+            max_iter=max_iter, learning_rate=learning_rate,
+            max_leaf_nodes=max_leaf_nodes, random_state=seed,
+            early_stopping=True, validation_fraction=0.15, n_iter_no_change=30,
+        )
+        m.fit(Xtr, ytr)
+        return m.predict(Xte)
+    return f
+
+
+def mean_fit_predict():
+    def f(Xtr, ytr, Xte):
+        return np.full(len(Xte), ytr.mean())
+    return f

@@ -1,0 +1,22 @@
+rung,model,split,honest,n,pearson,ci95,spearman,auprc,pct_ceiling,degenerate
+L0_sequence,gbm,S0_row_random,False,25063,0.5444,"[0.535, 0.556]",0.4438,0.1983,71.9,False
+L0_sequence,gbm,S1_site,True,25063,0.5168,"[0.507, 0.527]",0.4283,0.2055,68.2,False
+L0_sequence,gbm,S2_cluster,True,5982,0.4196,"[0.392, 0.445]",0.3335,0.1434,55.4,False
+L0_sequence,gbm,S3_edit_shell near<=6_far>=10,True,3643,0.3477,"[0.314, 0.379]",0.2965,0.181,45.9,False
+L0_sequence,gbm,S4_lopo ->MS2,True,8526,0.397,"[0.370, 0.426]",0.3332,0.0784,52.4,False
+L0_sequence,gbm,S4_lopo ->PP7,True,8542,0.4748,"[0.457, 0.496]",0.3766,0.1407,62.7,False
+L0_sequence,gbm,S4_lopo ->Qb,True,7995,0.4908,"[0.471, 0.510]",0.3647,0.2125,64.8,False
+L1_structure,gbm,S0_row_random,False,25063,0.5626,"[0.553, 0.573]",0.4546,0.2039,74.3,False
+L1_structure,gbm,S1_site,True,25063,0.5358,"[0.525, 0.547]",0.4432,0.2111,70.8,False
+L1_structure,gbm,S2_cluster,True,5982,0.4731,"[0.449, 0.497]",0.3722,0.1686,62.5,False
+L1_structure,gbm,S3_edit_shell near<=6_far>=10,True,3643,0.4007,"[0.368, 0.431]",0.3494,0.1874,52.9,False
+L1_structure,gbm,S4_lopo ->MS2,True,8526,0.4047,"[0.379, 0.433]",0.3408,0.0794,53.4,False
+L1_structure,gbm,S4_lopo ->PP7,True,8542,0.4865,"[0.469, 0.507]",0.3822,0.1427,64.2,False
+L1_structure,gbm,S4_lopo ->Qb,True,7995,0.5077,"[0.489, 0.528]",0.381,0.216,67.0,False
+L2_ensemble,gbm,S0_row_random,False,25063,0.5612,"[0.551, 0.572]",0.4525,0.2046,74.1,False
+L2_ensemble,gbm,S1_site,True,25063,0.5339,"[0.523, 0.545]",0.439,0.2103,70.5,False
+L2_ensemble,gbm,S2_cluster,True,5982,0.4742,"[0.449, 0.498]",0.369,0.1611,62.6,False
+L2_ensemble,gbm,S3_edit_shell near<=6_far>=10,True,3643,0.3878,"[0.354, 0.424]",0.3192,0.1952,51.2,False
+L2_ensemble,gbm,S4_lopo ->MS2,True,8526,0.3997,"[0.373, 0.428]",0.3413,0.0777,52.8,False
+L2_ensemble,gbm,S4_lopo ->PP7,True,8542,0.4853,"[0.466, 0.507]",0.3776,0.1423,64.1,False
+L2_ensemble,gbm,S4_lopo ->Qb,True,7995,0.5055,"[0.487, 0.526]",0.3767,0.2171,66.8,False

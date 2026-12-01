@@ -1,0 +1,13 @@
+rung,model,split,honest,n,pearson,ci95,spearman,auprc,pct_ceiling,degenerate
+L2_ensemble,gbm/onehot,S4_lopo ->MS2,True,8526,0.3997,"[0.373, 0.428]",0.3413,0.0777,52.8,False
+L2_ensemble,gbm/onehot,S4_lopo ->PP7,True,8542,0.4853,"[0.466, 0.507]",0.3776,0.1423,64.1,False
+L2_ensemble,gbm/onehot,S4_lopo ->Qb,True,7995,0.5055,"[0.487, 0.526]",0.3767,0.2171,66.8,False
+L2_ensemble,gbm/onehot,S5_lopo_strict,True,12555,0.3848,"[0.366, 0.401]",0.3034,0.1342,50.8,False
+L2_ensemble,gbm/none,S4_lopo ->MS2,True,8526,0.4049,"[0.381, 0.433]",0.336,0.0842,53.5,False
+L2_ensemble,gbm/none,S4_lopo ->PP7,True,8542,0.488,"[0.470, 0.508]",0.378,0.1409,64.5,False
+L2_ensemble,gbm/none,S4_lopo ->Qb,True,7995,0.4934,"[0.476, 0.517]",0.369,0.2098,65.2,False
+L2_ensemble,gbm/none,S5_lopo_strict,True,12555,0.3903,"[0.373, 0.409]",0.3006,0.1313,51.5,False
+L2_ensemble,gbm/descriptor,S4_lopo ->MS2,True,8526,0.3309,"[0.305, 0.358]",0.3053,0.0641,43.7,False
+L2_ensemble,gbm/descriptor,S4_lopo ->PP7,True,8542,0.4238,"[0.406, 0.444]",0.3567,0.1299,56.0,False
+L2_ensemble,gbm/descriptor,S4_lopo ->Qb,True,7995,0.4511,"[0.433, 0.472]",0.3438,0.2057,59.6,False
+L2_ensemble,gbm/descriptor,S5_lopo_strict,True,12555,0.2954,"[0.278, 0.313]",0.2836,0.1448,39.0,False
