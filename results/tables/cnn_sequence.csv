@@ -1,0 +1,5 @@
+rung,model,split,honest,n,pearson,ci95,spearman,auprc,pct_ceiling,degenerate
+CNN_sequence,cnn/onehot,S0_row_random,False,15111,0.5084,"[0.492, 0.522]",0.4199,0.1755,67.1,False
+CNN_sequence,cnn/onehot,S1_site,True,15040,0.4682,"[0.451, 0.483]",0.3946,0.1771,61.8,False
+CNN_sequence,cnn/onehot,S2_cluster,True,3338,0.3901,"[0.345, 0.437]",0.2942,0.1377,51.5,False
+CNN_sequence,cnn/onehot,S3_edit_shell,True,3643,0.2742,"[0.231, 0.309]",0.2247,0.1715,36.2,False

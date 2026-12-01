@@ -1,0 +1,7 @@
+rung,model,split,honest,n,pearson,ci95,spearman,auprc,pct_ceiling,degenerate
+L1_structure,shared,S1_site,True,25063,0.5431,"[0.530, 0.553]",0.4463,0.2166,71.7,False
+L1_structure,per-protein,S1_site,True,25063,0.5382,"[0.527, 0.549]",0.46,0.2425,71.1,False
+L1_structure,shared,S2_cluster,True,5982,0.4687,"[0.441, 0.495]",0.3697,0.1592,61.9,False
+L1_structure,per-protein,S2_cluster,True,5982,0.4702,"[0.441, 0.497]",0.3913,0.1898,62.1,False
+L1_structure,shared,S3_edit_shell,True,3643,0.4061,"[0.372, 0.437]",0.3304,0.2157,53.6,False
+L1_structure,per-protein,S3_edit_shell,True,3643,0.4062,"[0.370, 0.435]",0.3549,0.2365,53.6,False

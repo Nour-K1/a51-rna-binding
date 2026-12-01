@@ -1,0 +1,25 @@
+{
+  "best": {
+    "num_leaves": 63,
+    "learning_rate": 0.02,
+    "min_child_samples": 40,
+    "feature_fraction": 0.4,
+    "bagging_fraction": 0.8,
+    "lambda_l2": 5.0,
+    "n_estimators": 1200
+  },
+  "best_inner_val_r": 0.5497605572252884,
+  "baseline": {
+    "num_leaves": 31,
+    "learning_rate": 0.05,
+    "min_child_samples": 20,
+    "feature_fraction": 1.0,
+    "bagging_fraction": 1.0,
+    "lambda_l2": 0.0,
+    "n_estimators": 600
+  },
+  "baseline_inner_val_r": 0.5381933110021341,
+  "gain": 0.011567246223154304,
+  "trials": 40,
+  "tuned_on": "S1_site fold0 training rows, inner site-grouped validation"
+}
