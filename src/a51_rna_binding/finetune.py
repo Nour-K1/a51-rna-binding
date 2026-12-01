@@ -33,6 +33,7 @@ class FineTuneConfig:
     max_grad_norm: float = 1.0
     seed: int = 0
     device: str | None = None
+    trainable_layers: int = 0  # 0 = whole encoder; N = only the top N blocks
 
 
 def pick_device(requested: str | None = None) -> str:
@@ -51,11 +52,24 @@ class RnaLmRegressor(nn.Module):
     one-hot through a 100M-parameter encoder would only waste capacity.
     """
 
-    def __init__(self, model_name: str, n_protein: int = 3, dropout: float = 0.1):
+    def __init__(self, model_name: str, n_protein: int = 3, dropout: float = 0.1,
+                 trainable_layers: int = 0):
         super().__init__()
         from multimolecule import RnaFmModel
 
         self.encoder = RnaFmModel.from_pretrained(model_name)
+        if trainable_layers > 0:
+            # Full fine-tuning of a 100M encoder is prohibitively slow on MPS for
+            # 27-token inputs: the GPU is starved and kernel-launch overhead
+            # dominates. Freezing the lower blocks tests the same hypothesis --
+            # does adapting the encoder beat freezing it -- at a fraction of the
+            # cost, and the top blocks are where task-specific adaptation happens.
+            for param in self.encoder.parameters():
+                param.requires_grad = False
+            blocks = self.encoder.encoder.layer
+            for block in blocks[-trainable_layers:]:
+                for param in block.parameters():
+                    param.requires_grad = True
         hidden = self.encoder.config.hidden_size
         self.head = nn.Sequential(
             nn.Linear(hidden * 2 + n_protein, 256),
@@ -106,14 +120,17 @@ def fit_predict_fold(
     torch.manual_seed(cfg.seed)
     rng = np.random.default_rng(cfg.seed)
 
-    model = RnaLmRegressor(cfg.model_name, protein.shape[1], cfg.dropout).to(device)
-    opt = torch.optim.AdamW(
-        [
-            {"params": model.encoder.parameters(), "lr": cfg.lr_encoder},
-            {"params": model.head.parameters(), "lr": cfg.lr_head},
-        ],
-        weight_decay=cfg.weight_decay,
-    )
+    model = RnaLmRegressor(
+        cfg.model_name, protein.shape[1], cfg.dropout, cfg.trainable_layers
+    ).to(device)
+    enc_params = [p for p in model.encoder.parameters() if p.requires_grad]
+    groups = [{"params": model.head.parameters(), "lr": cfg.lr_head}]
+    if enc_params:
+        groups.insert(0, {"params": enc_params, "lr": cfg.lr_encoder})
+    opt = torch.optim.AdamW(groups, weight_decay=cfg.weight_decay)
+    n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    if verbose:
+        print(f"    trainable parameters: {n_train/1e6:.1f}M", flush=True)
 
     # inner validation slice, grouped by sequence so it mirrors the outer split
     tr_seqs = np.unique(seq_code[train_idx])
@@ -128,7 +145,7 @@ def fit_predict_fold(
 
     n_steps = int(np.ceil(len(fit_idx) / cfg.batch_size))
     sched = torch.optim.lr_scheduler.OneCycleLR(
-        opt, max_lr=[cfg.lr_encoder, cfg.lr_head],
+        opt, max_lr=[g["lr"] for g in groups],
         total_steps=cfg.epochs * n_steps, pct_start=0.15,
     )
 

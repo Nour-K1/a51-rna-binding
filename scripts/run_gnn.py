@@ -34,6 +34,8 @@ def main() -> None:
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--hidden", type=int, default=128)
     ap.add_argument("--layers", type=int, default=4)
+    ap.add_argument("--protein-mode", default="onehot", choices=["onehot", "none"],
+                    help="'none' zeroes the protein block: the honest LOPO baseline")
     ap.add_argument("--out", default="results/tables/gnn.csv")
     args = ap.parse_args()
 
@@ -49,6 +51,10 @@ def main() -> None:
     print(f"built {len(seqs)} graphs, padded length {graphs[0].shape[1]}")
 
     P, _ = protein_onehot(df["rbp"].tolist())
+    if args.protein_mode == "none":
+        # a one-hot cannot transfer to an unseen protein by construction; zeroing
+        # it makes the model protein-agnostic, which is the fair LOPO comparison
+        P = np.zeros_like(P)
     y = df["y"].to_numpy().astype(np.float32)
     y_raw, binder = df["y_raw"].to_numpy(), df["binder"].to_numpy()
 
@@ -71,7 +77,8 @@ def main() -> None:
         idx, pred = np.concatenate(oof_i), np.concatenate(oof_p)
         sc = score_predictions(y[idx], y_raw[idx], binder[idx], pred, n_boot=300)
         rows.append({"split": sname, "honest": split.honest, "pooled": sc,
-                     "per_fold": {}, "rung": "GNN_basepair", "model": "gnn"})
+                     "per_fold": {}, "rung": "GNN_basepair",
+                     "model": f"gnn/{args.protein_mode}"})
         print(f"  POOLED r={sc.pearson:.4f} ({100*sc.frac_ceiling(ceil.pearson):.0f}% of ceiling)"
               f" rho={sc.spearman:.3f} auprc={sc.auprc:.3f}", flush=True)
 

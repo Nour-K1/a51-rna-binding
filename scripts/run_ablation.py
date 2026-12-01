@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from a51_rna_binding.data import load_interactions, load_proteins, noise_ceiling  # noqa: E402
 from a51_rna_binding.splits import all_splits  # noqa: E402
 from a51_rna_binding import rungs as R  # noqa: E402
-from a51_rna_binding.models import ridge_cv_fit_predict, gbm_fit_predict  # noqa: E402
+from a51_rna_binding.models import ridge_cv_fit_predict, gbm_fit_predict, lgbm_fit_predict  # noqa: E402
 from a51_rna_binding.evaluate import run_split, results_table  # noqa: E402
 
 
@@ -37,19 +37,21 @@ def main() -> None:
 
     splits = all_splits(df)
     extra: dict = {"rbp_table": load_proteins()}
-    for name, path in (("ensemble", "cache/ensemble.npz"), ("rnalm", args.rnalm_cache)):
+    for name, path in (("ensemble", "cache/ensemble.npz"), ("rnalm", args.rnalm_cache),
+                       ("chemical", "cache/chemical.npz")):
         p = ROOT / path
         if p.exists():
             z = np.load(p, allow_pickle=True)
             extra[name] = (z["X"], list(z["names"]))
 
-    model_fns = {"ridge": ridge_cv_fit_predict(), "gbm": gbm_fit_predict()}
+    model_fns = {"ridge": ridge_cv_fit_predict(), "gbm": gbm_fit_predict(),
+                 "lgbm": lgbm_fit_predict()}
     rows = []
     for rung in args.rungs:
         for mname in args.models:
             mode = args.protein_mode
             if mode == "auto":
-                mode = "columns" if mname == "gbm" else "onehot"
+                mode = "columns" if mname in ("gbm", "lgbm") else "onehot"
             t0 = time.time()
             X, names = R.build(df, rung, extra, protein_mode=mode)
             print(f"{rung} [{mname}, protein={mode}]: {X.shape[1]} features "

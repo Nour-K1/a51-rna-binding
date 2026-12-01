@@ -214,3 +214,31 @@ geometry right:
 Exact rank agreement. Whether that *helps* leave-one-protein-out is a separate
 question, and with three proteins any representation remains a three-point
 lookup.
+
+## 7. A binder classifier (`lgbm_classifier_fit_predict`)
+
+The regressor compresses the dynamic range by about 52%: predicted standard
+deviation 3.80 against 7.85 measured. It orders design families correctly
+(r = 0.92 across family means) but pulls the extremes toward the mean. §7.3
+showed hand-crafted structural features are exhausted, so the remaining lever is
+the **loss**, not the features.
+
+A classifier is never asked to reproduce the magnitude — only to separate the
+~12% of pairs that bind — so compression cannot penalise it the same way. It is
+evaluated on AUPRC and precision-at-k and deliberately **not** on Pearson r: a
+probability is not an rscore, and correlating the two would be meaningless.
+
+The threshold is applied to the raw `rscore` at 3.5, matching the dataset's own
+definition of a strong binder.
+
+## 8. A coverage bug worth recording
+
+`split_lopo_strict` (S5: unseen protein **and** unseen site) was implemented and
+tested from the start, but it was never added to `all_splits()`. Every sweep that
+iterated over `all_splits()` therefore silently skipped the hardest split, and
+only the one experiment that constructed it directly ever reported it.
+
+This is the kind of gap that does not announce itself: nothing failed, the tables
+just quietly had one fewer row than they should have. It was found by auditing
+the rung × split coverage matrix rather than by any test. The matrix is now part
+of the audit in the README.

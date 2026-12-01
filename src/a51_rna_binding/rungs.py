@@ -23,6 +23,9 @@ RUNGS = {
     "L1c_wt_align": "L1b + loop-aligned mismatch profile vs each wild type (NOT valid on S3)",
     "L2_ensemble": "L1 + ViennaRNA ensemble terms (outside: a folding model)",
     "L2b_full": "L1b + ensemble (best structural stack)",
+    "L4_chemical": "L1 + RibonanzaNet predicted chemical reactivity (outside: an experimental prior)",
+    "L4_chemical_only": "chemical reactivity alone",
+    "L4_full": "L1 + ensemble + chemical reactivity",
     "L3_rnalm": "L1 + frozen RNA language model embeddings (outside: pretrained weights)",
     "L3_rnalm_only": "RNA language model embeddings alone",
     "L2_L3": "L1 + ensemble + language model embeddings",
@@ -40,11 +43,14 @@ def base_blocks(df: pd.DataFrame, rung: str, extra: dict | None = None) -> tuple
         names.extend(nm)
 
     STRUCT_PLUS = ("L1b_structure_plus", "L1c_wt_align", "L2b_full", "L3b_full")
+    CHEM = ("L4_chemical", "L4_chemical_only", "L4_full")
     want_l0 = rung in (
         "L0_sequence", "L1_structure", "L2_ensemble", "L3_rnalm", "L2_L3",
+        "L4_chemical", "L4_full",
     ) + STRUCT_PLUS
     want_struct = rung in (
         "L1_structure", "L1_structure_only", "L2_ensemble", "L3_rnalm", "L2_L3",
+        "L4_chemical", "L4_full",
     ) + STRUCT_PLUS
 
     if want_l0:
@@ -58,9 +64,13 @@ def base_blocks(df: pd.DataFrame, rung: str, extra: dict | None = None) -> tuple
         if "rbp_table" not in extra:
             raise ValueError("L1c_wt_align needs extra['rbp_table']")
         add(*wt_alignment_features(seqs, df["structure"].tolist(), extra["rbp_table"]))
-    if rung in ("L2_ensemble", "L2_L3", "L2b_full", "L3b_full"):
+    if rung in ("L2_ensemble", "L2_L3", "L2b_full", "L3b_full", "L4_full"):
         X, nm = extra["ensemble"]
         add(X, nm)
+    if rung in CHEM:
+        if "chemical" not in extra:
+            raise ValueError(f"{rung} needs extra['chemical'] (run scripts/compute_chemical.py)")
+        add(*extra["chemical"])
     if rung in ("L3_rnalm", "L3_rnalm_only", "L2_L3", "L3b_full"):
         X, nm = extra["rnalm"]
         add(X, nm)

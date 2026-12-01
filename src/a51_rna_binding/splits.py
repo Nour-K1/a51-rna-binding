@@ -205,6 +205,7 @@ def all_splits(df: pd.DataFrame, seed: int = 0, max_dist: int = 3) -> dict[str, 
             split_cluster(df, seed=seed, max_dist=max_dist, dist=dist, sites=sites),
             split_edit_shell(df),
             split_lopo(df),
+            split_lopo_strict(df, seed=seed),
         ]
     }
 

@@ -32,12 +32,15 @@ def main() -> None:
     ap.add_argument("--epochs", type=int, default=6)
     ap.add_argument("--batch-size", type=int, default=48)
     ap.add_argument("--lr-encoder", type=float, default=2e-5)
+    ap.add_argument("--device", default=None, help="mps | cpu | cuda")
+    ap.add_argument("--trainable-layers", type=int, default=0,
+                    help="0 = full encoder; N = only the top N transformer blocks")
     ap.add_argument("--out", default="results/tables/finetune.csv")
     args = ap.parse_args()
 
     df = load_interactions()
     ceil = noise_ceiling(df)
-    print(f"{ceil}\ndevice: {pick_device()}  model: {args.model}\n")
+    print(f"{ceil}\ndevice: {pick_device(args.device)}  model: {args.model}\n")
 
     seqs = df["aptamer_rna"].drop_duplicates().tolist()
     code = {s: i for i, s in enumerate(seqs)}
@@ -53,6 +56,7 @@ def main() -> None:
     cfg = FineTuneConfig(
         model_name=args.model, epochs=args.epochs,
         batch_size=args.batch_size, lr_encoder=args.lr_encoder,
+        trainable_layers=args.trainable_layers, device=args.device,
     )
 
     splits = all_splits(df)

@@ -145,3 +145,42 @@ def lgbm_fit_predict(
         return m.predict(Xte)
 
     return f
+
+
+def lgbm_classifier_fit_predict(
+    n_estimators: int = 600, learning_rate: float = 0.05, num_leaves: int = 31,
+    seed: int = 0, n_jobs: int = -1, threshold: float = 3.5,
+):
+    """Predict P(strong binder) directly instead of regressing rscore.
+
+    The regressor compresses the dynamic range by about 52%: it orders families
+    correctly but pulls the extremes toward the mean, which is precisely the
+    behaviour that costs it on the one question a bench scientist asks -- will
+    this site bind. A classifier is not asked to reproduce the magnitude, only to
+    separate the 12% that bind, so compression cannot hurt it the same way.
+
+    `threshold` is applied to the RAW rscore, matching the dataset's own
+    definition of a strong binder.
+    """
+    import lightgbm as lgb
+
+    def f(Xtr, ytr, Xte):
+        rng = np.random.default_rng(seed)
+        labels = (np.asarray(ytr) > threshold).astype(int)
+        if labels.sum() < 10 or labels.sum() == len(labels):
+            return np.full(len(Xte), float(labels.mean()))
+        n = len(Xtr)
+        perm = rng.permutation(n)
+        n_val = max(200, int(0.15 * n))
+        val, sub = perm[:n_val], perm[n_val:]
+        if labels[sub].sum() < 5:
+            sub, val = perm, perm[:n_val]
+        m = lgb.LGBMClassifier(
+            n_estimators=n_estimators, learning_rate=learning_rate,
+            num_leaves=num_leaves, random_state=seed, n_jobs=n_jobs, verbose=-1,
+        )
+        m.fit(Xtr[sub], labels[sub], eval_set=[(Xtr[val], labels[val])],
+              callbacks=[lgb.early_stopping(50, verbose=False), lgb.log_evaluation(0)])
+        return m.predict_proba(Xte)[:, 1]
+
+    return f

@@ -380,9 +380,16 @@ the loop. The stated biology holds.
 
 ### The model reproduces it — but so does plain sequence
 
-Out-of-fold, the gap between structure-preserved and not is +0.871 measured.
-L0 predicts +0.931 and L1 predicts +0.929: both recover 107% of it. So this
-particular effect is already legible from sequence, and is **not** what L1 adds.
+Out-of-fold on the cognate sites under a site split with ridge, the gap between
+structure-preserved and not is +0.871 measured, and L0 and L1 both predict about
++0.93 — each recovering ~107% of it. On the S2 cluster split with gradient
+boosting the same gap is +0.819 measured, with L0 at +0.945 (115%) and L1 at
++1.249 (152%), so the boosted model *overshoots* it.
+
+Either way the conclusion is the same and it is the one that matters: **plain
+sequence already captures this effect**, so it is not what L1 adds. We state both
+numbers because they come from different models and different splits, and
+quoting only the tidier one would be misleading.
 
 ### Where L1's gain actually lives — and it is the right place
 
@@ -390,14 +397,21 @@ Decomposing the gain on S2:
 
 | perturbation | n | L0 | L1 | **gain** |
 |---|---|---|---|---|
-| structure **broken** | 1,207 | 0.380 | 0.417 | **+0.0372** |
-| structure preserved | 4,775 | 0.360 | 0.362 | +0.0022 |
+| structure **broken** | 1,207 | 0.422 | 0.511 | **+0.089** |
+| structure preserved | 4,775 | 0.417 | 0.460 | +0.043 |
 
-**A factor of 17.** This is the strongest evidence we have that the gain is
-physical. When the structure is preserved the fold equals the wild type's — it
-is *constant*, and carries nothing the sequence does not. When the structure is
-broken the fold *varies*, and knowing it matters. Fold features help exactly
-where the fold changes. A statistical artefact has no reason to localise there.
+**The gain is about twice as large where the fold is broken.** When the structure
+is preserved the fold equals the wild type's — it is *constant*, and carries
+little the sequence does not. When the structure is broken the fold *varies*, and
+knowing it matters. Fold features help where the fold changes; a statistical
+artefact has no reason to localise there.
+
+The ratio is model-dependent and we report it honestly: **2.1:1** for
+HistGradientBoosting, **2.0:1** for LightGBM, **17:1** for ridge. The headline
+numbers in this README are boosted, so **2:1 is the figure to defend**. Ridge's
+extreme contrast comes from the opposite direction — a linear model can extract
+almost nothing from a fold that never varies, so its preserved-structure gain is
+near zero (+0.002) rather than merely smaller.
 
 ### What it buys at the bench
 
@@ -415,7 +429,7 @@ All four metrics move together on S2 — Pearson +0.054, Spearman +0.039, AUPRC
 ### The honest limit: ranking improved, calibration did not
 
 Predicted standard deviation is 3.80 against **7.85** measured, and L1 barely
-moves it (3.57 → 3.80). The model compresses the dynamic range by ~43%: it
+moves it (3.57 → 3.80). The model compresses the dynamic range by **52%**: it
 orders families correctly (r = 0.92 between predicted and actual family means)
 but pulls extremes toward the mean. It will never predict an rscore of 40.
 
@@ -425,7 +439,63 @@ absolute affinity. The next move against compression would be a binder/non-binde
 classification head alongside the regression — not more structural features,
 which §7.3 shows are exhausted.
 
-## 9. What we cut, and why
+## 9. Full coverage, and a binder classifier
+
+### 9.1 The complete grid
+
+An audit of rung x split coverage found that `split_lopo_strict` (S5: unseen
+protein **and** unseen site) was implemented and tested from the start but never
+added to `all_splits()`. Every sweep silently skipped the hardest split. Fixed,
+and the full grid now runs (LightGBM, Pearson r):
+
+| split | L0 seq | L1 struct | L1b rich | L2 ens | L3 RNA-FM | L4 chem |
+|---|---|---|---|---|---|---|
+| S0 row-random | 0.5514 | 0.5664 | 0.5671 | 0.5648 | 0.5399 | 0.5483 |
+| S1 site | 0.5227 | **0.5431** | 0.5436 | 0.5387 | 0.5081 | 0.5195 |
+| S2 cluster | 0.4395 | **0.4687** | 0.4727 | 0.4698 | 0.4387 | 0.4532 |
+| S3 edit-shell | 0.3655 | **0.4061** | 0.3984 | 0.4173 | 0.3763 | 0.3991 |
+| S4 LOPO →MS2 | 0.3963 | 0.4073 | 0.4059 | 0.4028 | 0.3997 | 0.3963 |
+| S4 LOPO →PP7 | 0.4796 | 0.4892 | 0.4846 | 0.4864 | 0.4882 | 0.4839 |
+| S4 LOPO →Qβ | 0.4996 | 0.5076 | 0.5109 | 0.5043 | 0.5002 | 0.5047 |
+| **S5 strict** | 0.3684 | 0.3813 | 0.3834 | 0.3843 | 0.3722 | 0.3734 |
+
+**S5 is the honest ceiling on novelty.** With both the protein and the site
+unseen, every rung lands at 0.37–0.38 — about **50% of the noise ceiling**,
+against 71% on S1. That is what this model is worth against genuine novelty, and
+no feature set we tried moves it.
+
+L1b differs from L1 by between −0.008 and +0.004, with fully overlapping
+confidence intervals (S1: L1 [0.530, 0.553], L1b [0.532, 0.553]). They are
+**indistinguishable**. An earlier draft of this table read the sign of those
+differences as "L1b wins on four splits"; that was reading noise, and §7.3's
+conclusion stands — hand-crafted structural features are saturated.
+
+### 9.2 Rank with a classifier, not a regressor
+
+The regressor compresses the dynamic range by 52%. Since structural features are
+exhausted, the remaining lever is the loss. A LightGBM classifier predicting
+P(rscore > 3.5) directly:
+
+| split | AUPRC regr. | AUPRC classif. | gain | P@100 regr. | P@100 classif. |
+|---|---|---|---|---|---|
+| S1 site | 0.2166 | **0.2973** | **+37%** | 65% | 61% |
+| **S2 cluster** | 0.1592 | **0.2355** | **+48%** | 25% | **42%** |
+| S3 edit-shell | 0.2157 | **0.2647** | +23% | 37% | 40% |
+| S4 LOPO | 0.1356 | 0.1468 | +8% | 29% | 31% |
+| S5 strict | 0.1391 | 0.1365 | −2% | 30% | 26% |
+
+**On S2 — novel sequences, a designer's real situation — precision@100 goes from
+25% to 42%** against an 11.7% base rate. Synthesise 100 constructs and get 42
+binders instead of 25. That is the largest practical gain in the project, larger
+than L1's contribution to AUPRC.
+
+Two honest qualifications. The advantage **vanishes on S4/S5**: there the
+bottleneck is not compression but the absence of any protein information to
+transfer, and a classifier cannot fix a problem it does not address. And at very
+small k on S1 the regressor still wins (P@20 85% vs 60%) — the classifier
+improves the ranking overall, not necessarily its very top.
+
+## 10. What we cut, and why
 
 **Bridging to the Buenrostro 2014 in-vitro assay.** This was in our plan as the
 highest-risk item, with a 20-minute timebox on obtaining the data. The paper
@@ -436,7 +506,7 @@ would mean re-running the authors' image-analysis pipeline on array images that
 are not deposited. We cut it rather than fake a bridge, and the timebox is why
 the rest of the work finished.
 
-## 10. Repository
+## 11. Repository
 
 ```
 src/a51_rna_binding/
