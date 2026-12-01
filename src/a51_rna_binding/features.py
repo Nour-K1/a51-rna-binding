@@ -247,3 +247,182 @@ def protein_descriptors(rbps: list[str], rbp_table) -> tuple[np.ndarray, list[st
             X[i] = cache[r]
     names = [f"prot_{a}" for a in AAS] + ["prot_len", "prot_charge", "prot_hydro", "prot_arom"]
     return X, names
+
+
+# --- L1+ : richer loop-anchored structure --------------------------------
+DINUC = [a + b for a in BASES for b in BASES]
+PLUS_STEM = 9   # offsets with enough support to be worth a column
+
+
+def _helices(pairs: np.ndarray) -> list[tuple[int, int, int]]:
+    """Contiguous stacked runs as (outer_i, outer_j, length)."""
+    out, i = [], 0
+    n = len(pairs)
+    seen = set()
+    while i < n:
+        j = pairs[i]
+        if j > i and i not in seen:
+            length = 0
+            a, b = i, j
+            while a < b and pairs[a] == b:
+                seen.add(a)
+                length += 1
+                a, b = a + 1, b - 1
+            out.append((i, j, length))
+        i += 1
+    return out
+
+
+def structural_features_plus(
+    seqs: list[str], structures: list[str], mfes: np.ndarray
+) -> tuple[np.ndarray, list[str]]:
+    """Second-order structural description, still in loop coordinates.
+
+    L1 encodes each position independently. Binding, though, depends on local
+    context in the fold -- a base pair sits next to another base pair, a bulge
+    interrupts a stack at a particular depth. These are the features that encode
+    that: dinucleotides at adjacent loop-anchored offsets, explicit bulge
+    geometry, helix decomposition and arm asymmetry.
+    """
+    n = len(seqs)
+    offsets = [o for o in range(-PLUS_STEM, PLUS_STEM) if o != 0]
+    di_index = {o: i for i, o in enumerate(offsets)}
+    dmap = {d: i for i, d in enumerate(DINUC)}
+
+    X_di = np.zeros((n, len(offsets) * 16), dtype=np.float32)
+    X_loopk = np.zeros((n, 4 + 16), dtype=np.float32)       # loop 1- and 2-mers
+    X_paired = np.zeros((n, 2 * PLUS_STEM), dtype=np.float32)
+    X_bulge = np.zeros((n, 2 * PLUS_STEM), dtype=np.float32)  # bulge by depth, per side
+    scal = np.zeros((n, 10), dtype=np.float32)
+
+    for r, (seq, st, mfe) in enumerate(zip(seqs, structures, mfes)):
+        pairs = parse_pairs(st)
+        ls, le = find_hairpin_loop(st)
+        off = loop_offsets(st)
+        L = len(seq)
+
+        # dinucleotides at adjacent loop-anchored offsets
+        for p in range(L - 1):
+            o = off[p]
+            if o in di_index and off[p + 1] == (o + 1 if o != -1 else 0):
+                k = dmap.get(seq[p] + seq[p + 1])
+                if k is not None:
+                    X_di[r, di_index[o] * 16 + k] = 1.0
+
+        # loop composition as k-mers, not just per-position one-hot
+        if ls >= 0:
+            loop = seq[ls : le + 1]
+            for ch in loop:
+                b = BASES.find(ch)
+                if b >= 0:
+                    X_loopk[r, b] += 1.0
+            for i in range(len(loop) - 1):
+                k = dmap.get(loop[i : i + 2])
+                if k is not None:
+                    X_loopk[r, 4 + k] += 1.0
+
+            # paired / bulge state by depth, each arm separately
+            for d in range(1, PLUS_STEM + 1):
+                p5, p3 = ls - d, le + d
+                if 0 <= p5 < L:
+                    if pairs[p5] >= 0:
+                        X_paired[r, d - 1] = 1.0
+                    else:
+                        X_bulge[r, d - 1] = 1.0
+                if 0 <= p3 < L:
+                    if pairs[p3] >= 0:
+                        X_paired[r, PLUS_STEM + d - 1] = 1.0
+                    else:
+                        X_bulge[r, PLUS_STEM + d - 1] = 1.0
+
+        hel = _helices(pairs)
+        hel_lens = [h[2] for h in hel] if hel else [0]
+        arm5 = ls if ls >= 0 else 0
+        arm3 = (L - 1 - le) if le >= 0 else 0
+        n_bulge5 = int(X_bulge[r, :PLUS_STEM].sum())
+        n_bulge3 = int(X_bulge[r, PLUS_STEM:].sum())
+
+        scal[r] = [
+            len(hel),
+            max(hel_lens),
+            float(np.mean(hel_lens)),
+            arm5,
+            arm3,
+            arm5 - arm3,                      # asymmetry
+            n_bulge5,
+            n_bulge3,
+            n_bulge5 + n_bulge3,
+            float(mfe) / max(len(hel), 1),    # energy per helix
+        ]
+
+    names = (
+        [f"di{o:+d}_{d}" for o in offsets for d in DINUC]
+        + [f"loopk_{b}" for b in BASES]
+        + [f"loopk_{d}" for d in DINUC]
+        + [f"paired5_d{d}" for d in range(1, PLUS_STEM + 1)]
+        + [f"paired3_d{d}" for d in range(1, PLUS_STEM + 1)]
+        + [f"bulge5_d{d}" for d in range(1, PLUS_STEM + 1)]
+        + [f"bulge3_d{d}" for d in range(1, PLUS_STEM + 1)]
+        + ["n_helix", "max_helix", "mean_helix", "arm5", "arm3", "arm_asym",
+           "n_bulge5", "n_bulge3", "n_bulge_tot", "mfe_per_helix"]
+    )
+    X = np.hstack([X_di, X_loopk, X_paired, X_bulge, scal])
+    return X, names
+
+
+def wt_alignment_features(
+    seqs: list[str], structures: list[str], rbp_table
+) -> tuple[np.ndarray, list[str]]:
+    """Mismatch profile against each wild-type site, aligned by the loop.
+
+    Raw edit distance is a blunt scalar. Aligning a variant to a wild type by
+    loop coordinate instead says *which* positions differ, which is what
+    specificity actually turns on.
+
+    CAUTION: S3 (the edit-distance shell split) is defined on distance to the
+    wild types, so these features are circular there. Use on S1/S2 only.
+    """
+    refs = {}
+    for _, row in rbp_table.iterrows():
+        ref_seq = str(row["wt_binding_site_rna"])
+        ref_st = str(row["wt_binding_site_structure"])
+        refs[row["name"]] = (ref_seq, loop_offsets(ref_st))
+
+    order = ["MS2", "PP7", "Qb"]
+    span = list(range(-8, 9))
+    per_ref = len(span) + 3
+    X = np.zeros((len(seqs), per_ref * len(order)), dtype=np.float32)
+
+    for r, (seq, st) in enumerate(zip(seqs, structures)):
+        off = loop_offsets(st)
+        by_off = {}
+        for p, o in enumerate(off):
+            by_off.setdefault(int(o), []).append(seq[p])
+
+        for ri, name in enumerate(order):
+            ref_seq, ref_off = refs[name]
+            ref_by = {}
+            for p, o in enumerate(ref_off):
+                ref_by.setdefault(int(o), []).append(ref_seq[p])
+
+            base = ri * per_ref
+            n_mis = n_cmp = 0
+            for k, o in enumerate(span):
+                a, b = by_off.get(o), ref_by.get(o)
+                if a is None or b is None:
+                    X[r, base + k] = 0.5          # position absent in one of them
+                    continue
+                m = sum(1 for x, y in zip(a, b) if x != y) + abs(len(a) - len(b))
+                worst = max(len(a), len(b))
+                X[r, base + k] = m / max(worst, 1)
+                n_mis += m
+                n_cmp += worst
+            X[r, base + len(span)] = n_mis
+            X[r, base + len(span) + 1] = n_mis / max(n_cmp, 1)
+            X[r, base + len(span) + 2] = len(by_off.get(0, [])) - len(ref_by.get(0, []))
+
+    names = []
+    for name in order:
+        names += [f"wt{name}_off{o:+d}" for o in span]
+        names += [f"wt{name}_mismatch", f"wt{name}_mismatch_frac", f"wt{name}_loopdiff"]
+    return X, names

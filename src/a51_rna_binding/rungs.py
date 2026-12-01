@@ -12,13 +12,17 @@ import pandas as pd
 
 from .features import (
     kmer_features, positional_onehot, structural_features, protein_onehot, interact,
+    structural_features_plus, wt_alignment_features,
 )
 
 RUNGS = {
     "L0_sequence": "k-mer counts (k=1-4) + 5'-anchored one-hot -- in-data baseline",
     "L1_structure": "L0 + loop-anchored one-hot, pair identity by distance, hairpin geometry",
     "L1_structure_only": "loop-anchored structure alone, without L0",
+    "L1b_structure_plus": "L1 + loop-anchored dinucleotides, bulge geometry, helix decomposition",
+    "L1c_wt_align": "L1b + loop-aligned mismatch profile vs each wild type (NOT valid on S3)",
     "L2_ensemble": "L1 + ViennaRNA ensemble terms (outside: a folding model)",
+    "L2b_full": "L1b + ensemble (best structural stack)",
     "L3_rnalm": "L1 + frozen RNA language model embeddings (outside: pretrained weights)",
     "L3_rnalm_only": "RNA language model embeddings alone",
     "L2_L3": "L1 + ensemble + language model embeddings",
@@ -35,20 +39,29 @@ def base_blocks(df: pd.DataFrame, rung: str, extra: dict | None = None) -> tuple
         blocks.append(np.asarray(X, dtype=np.float32))
         names.extend(nm)
 
-    want_l0 = rung in ("L0_sequence", "L1_structure", "L2_ensemble", "L3_rnalm", "L2_L3")
+    STRUCT_PLUS = ("L1b_structure_plus", "L1c_wt_align", "L2b_full", "L3b_full")
+    want_l0 = rung in (
+        "L0_sequence", "L1_structure", "L2_ensemble", "L3_rnalm", "L2_L3",
+    ) + STRUCT_PLUS
     want_struct = rung in (
         "L1_structure", "L1_structure_only", "L2_ensemble", "L3_rnalm", "L2_L3",
-    )
+    ) + STRUCT_PLUS
 
     if want_l0:
         add(*kmer_features(seqs))
         add(*positional_onehot(seqs))
     if want_struct:
         add(*structural_features(seqs, df["structure"].tolist(), df["mfe"].to_numpy()))
-    if rung in ("L2_ensemble", "L2_L3"):
+    if rung in STRUCT_PLUS:
+        add(*structural_features_plus(seqs, df["structure"].tolist(), df["mfe"].to_numpy()))
+    if rung == "L1c_wt_align":
+        if "rbp_table" not in extra:
+            raise ValueError("L1c_wt_align needs extra['rbp_table']")
+        add(*wt_alignment_features(seqs, df["structure"].tolist(), extra["rbp_table"]))
+    if rung in ("L2_ensemble", "L2_L3", "L2b_full", "L3b_full"):
         X, nm = extra["ensemble"]
         add(X, nm)
-    if rung in ("L3_rnalm", "L3_rnalm_only", "L2_L3"):
+    if rung in ("L3_rnalm", "L3_rnalm_only", "L2_L3", "L3b_full"):
         X, nm = extra["rnalm"]
         add(X, nm)
 

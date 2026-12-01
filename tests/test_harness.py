@@ -143,3 +143,35 @@ def test_greedy_clustering_does_not_chain(df):
     labels = greedy_cluster(site_distance_matrix(sites, cap=3), 3)
     largest = np.bincount(labels).max() / len(sites)
     assert largest < 0.10, f"largest cluster is {largest:.1%} of sites"
+
+
+def test_label_propagation_collapses_on_the_cluster_split(df):
+    """S2 claims no test site has a training relative within 3 edits.
+
+    Network-guided label propagation gives an independent check: if the claim
+    holds, propagation at radius 1-3 must find *nothing* on S2, while finding
+    plenty on S1. This is the property the whole S2 result rests on.
+    """
+    from a51_rna_binding.network_guided import propagation_features
+
+    sites = df["site"].drop_duplicates().tolist()
+    code = {s: i for i, s in enumerate(sites)}
+    site_code = df["site"].map(code).to_numpy()
+    dist = site_distance_matrix(sites, cap=5)
+    splits = all_splits(df)
+
+    def coverage(name):
+        train, test = splits[name].folds[0]
+        P, names = propagation_features(
+            site_code, df["rbp"].to_numpy(), df["y"].to_numpy(), train, dist
+        )
+        cols = [i for i, n in enumerate(names)
+                if n.startswith("prop_own") and n.endswith("_n")]
+        return [float((P[test, c] > 0).mean()) for c in cols]  # radii 1,2,3,5
+
+    s1 = coverage("S1_site")
+    s2 = coverage("S2_cluster")
+
+    assert s1[2] > 0.5, f"S1 should have close relatives, got {s1[2]:.2f}"
+    for r, frac in zip((1, 2, 3), s2[:3]):
+        assert frac == 0.0, f"S2 leaks a relative at radius {r}: {frac:.3f}"

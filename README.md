@@ -236,7 +236,196 @@ base rate bind their target and not the others for MS2 and PP7, and explicitly
 predict **no better than chance for Qβ**. If MS2 and PP7 come back at base rate,
 the ranking carries nothing and the design claim fails.
 
-## 7. What we cut, and why
+## 7. Round two: the expensive methods, and what survived
+
+Round one produced two negative results, each with a falsifier attached. This
+round spent the compute to test them. **Every falsifier held.**
+
+### 7.1 A second RNA language model fails the same way
+
+RibonanzaNet (`multimolecule/ribonanzanet`, chemical-mapping pretraining — a
+different objective from RNA-FM's masked language modelling):
+
+| split | L0 k-mers | **L1 structure** | RNA-FM alone | Ribonanza alone | L1+Ribonanza |
+|---|---|---|---|---|---|
+| S1 site | 0.5168 | **0.5358** | 0.4385 | 0.3331 | 0.5019 |
+| S2 cluster | 0.4196 | **0.4731** | 0.3423 | 0.2293 | 0.4379 |
+| S3 edit-shell | 0.3477 | **0.4007** | 0.2813 | 0.1703 | 0.3591 |
+
+Two independent pretrained RNA models, two architectures, same verdict: both
+lose to counting 4-mers alone, and both *subtract* when added to L1. The
+negative result is not an RNA-FM artefact.
+
+### 7.2 A base-pair graph neural network loses to the features
+
+Nucleotides as nodes, backbone and base pairs as separate edge types, ~250k
+parameters:
+
+| split | GNN | GBM + L1 |
+|---|---|---|
+| S1 site | 0.4542 | **0.5358** |
+| S2 cluster | 0.3719 | **0.4731** |
+| S3 edit-shell | 0.3390 | **0.4007** |
+
+Encoding the fold in the *model* loses to encoding it in the *features*, on
+9,850 distinct sites. But it produced a better result than a win — a **dose
+response on leakage**:
+
+| model | capacity | S0 − S1 inflation |
+|---|---|---|
+| ridge | linear | −0.006 |
+| gradient boosting | 400 trees | +0.028 |
+| GNN | 250k params | **+0.035** |
+
+Inflation rises monotonically with capacity, exactly as theory predicts, and
+never becomes large. Our falsifier was "a higher-capacity model shows the large
+inflation the row statistic predicts". It does not.
+
+### 7.3 Richer structural features add nothing
+
+Loop-anchored dinucleotides, bulge geometry per arm and depth, helix
+decomposition, arm asymmetry (L1b), and a loop-aligned mismatch profile against
+each wild type (L1c):
+
+| | S1 site | S2 cluster | S3 edit-shell |
+|---|---|---|---|
+| L1 (first order) | **0.5358** | **0.4731** | 0.4007 |
+| L1b | 0.5361 | 0.4689 | 0.4012 |
+| L1c | 0.5373 | 0.4691 | 0.3987 |
+
+The first-order loop-anchored encoding **saturates** the hand-crafted structural
+signal. There is no more to extract this way.
+
+### 7.4 Network guidance helps ranking, and collapses where it should
+
+ZHMolGraph-style propagation along RNA-RNA similarity, computed per fold from
+training labels only:
+
+| split | Δ Pearson | Δ AUPRC |
+|---|---|---|
+| S0 row-random | −0.012 | **+0.016** |
+| S1 site | −0.008 | **+0.013** |
+| **S2 cluster** | **−0.041** | **−0.012** |
+
+Two things. First, the trade-off is real and consistent: propagation sharpens
+*who binds* while adding variance to the continuous estimate. We predicted it
+would simply help, and that was wrong in an instructive way.
+
+Second — and this is the point — the benefit **reverses on S2**, where the split
+guarantees no training relative within 3 edits. Coverage confirms it directly:
+83.1% of S1 test rows have a relative at ≤3 edits, and **0.0%** of S2 rows do.
+That is an independent check that S2 means what it claims, and it is asserted in
+`tests/test_harness.py`.
+
+### 7.5 ESM-2 gets the protein geometry right and still destroys LOPO
+
+ESM-2 recovers the homology that amino-acid composition inverted:
+
+| pair | ESM-2 cosine | sequence identity |
+|---|---|---|
+| MS2–Qβ | 0.9897 | 0.293 |
+| PP7–Qβ | 0.9712 | 0.241 |
+| PP7–MS2 | 0.9625 | 0.202 |
+
+Exact rank agreement. Used as features for leave-one-protein-out:
+
+| | →MS2 | →PP7 | →Qβ |
+|---|---|---|---|
+| **no protein at all** | **0.405** | **0.486** | **0.490** |
+| ESM-2 descriptor | 0.301 | **0.029** | 0.099 |
+
+PP7 falls to 0.029 — essentially zero. A *better* protein representation makes
+transfer dramatically *worse*, and the reason is structural rather than about
+quality: with three proteins the embedding takes two distinct values in
+training, trees split on them, and the held-out protein's vector lands outside
+that range, where trees cannot extrapolate.
+
+This is the sharpest form of the n=3 argument. The binding constraint is the
+number of proteins, not how well they are encoded.
+
+### 7.6 LightGBM, measured rather than assumed
+
+An earlier draft claimed LightGBM and `HistGradientBoostingRegressor` were
+"equivalent for this purpose" while running only the latter. Both now run:
+
+| | S1 site | S2 cluster | wall clock |
+|---|---|---|---|
+| LightGBM | 0.5431 / auprc 0.217 | 0.4687 / auprc 0.159 | **7 s** |
+| HistGradientBoosting | 0.5358 / auprc 0.211 | 0.4731 / auprc 0.169 | 62 s |
+
+Within ±0.007 of each other, so the claim was true — but it is now measured. The
+real difference is a **9× speedup**, which matters when an ablation sweep is
+twenty minutes.
+
+## 8. Is the improvement biologically real, or just a pattern?
+
+The gain from loop-anchored structure is +0.053. That number alone does not say
+whether the model learned biology or found a correlate. Four checks.
+
+### The biology is in the data
+
+The problem statement says loop and bulge mutations abolish binding while stem
+changes that preserve pairing are tolerated. Measured directly, on variants
+tested against the protein they were designed from:
+
+| design family | % strong binders | median rscore |
+|---|---|---|
+| stem changed, **structure preserved**, GC preserved | **36.7%** | 1.92 |
+| stem changed, structure preserved, GC not preserved | 25.7% | 1.20 |
+| structure **not** preserved | 15.3–15.6% | ≈ −0.9 |
+| **loop changed**, structure not preserved | **7.0%** | −1.27 |
+
+A factor of 5 between breaking the stem while keeping the pairing and touching
+the loop. The stated biology holds.
+
+### The model reproduces it — but so does plain sequence
+
+Out-of-fold, the gap between structure-preserved and not is +0.871 measured.
+L0 predicts +0.931 and L1 predicts +0.929: both recover 107% of it. So this
+particular effect is already legible from sequence, and is **not** what L1 adds.
+
+### Where L1's gain actually lives — and it is the right place
+
+Decomposing the gain on S2:
+
+| perturbation | n | L0 | L1 | **gain** |
+|---|---|---|---|---|
+| structure **broken** | 1,207 | 0.380 | 0.417 | **+0.0372** |
+| structure preserved | 4,775 | 0.360 | 0.362 | +0.0022 |
+
+**A factor of 17.** This is the strongest evidence we have that the gain is
+physical. When the structure is preserved the fold equals the wild type's — it
+is *constant*, and carries nothing the sequence does not. When the structure is
+broken the fold *varies*, and knowing it matters. Fold features help exactly
+where the fold changes. A statistical artefact has no reason to localise there.
+
+### What it buys at the bench
+
+| sites synthesised | L0 | **L1** | chance |
+|---|---|---|---|
+| top 20 | 30% | **40%** | 12% |
+| top 50 | 20% | **30%** | 12% |
+| top 100 | 15% | **28%** | 12% |
+| top 200 | 15% | **24%** | 12% |
+
+All four metrics move together on S2 — Pearson +0.054, Spearman +0.039, AUPRC
++0.025, RMSE −0.215. AUPRC is the one that settles it: the gain is in surfacing
+**true binders**, not in better-ordering the noise.
+
+### The honest limit: ranking improved, calibration did not
+
+Predicted standard deviation is 3.80 against **7.85** measured, and L1 barely
+moves it (3.57 → 3.80). The model compresses the dynamic range by ~43%: it
+orders families correctly (r = 0.92 between predicted and actual family means)
+but pulls extremes toward the mean. It will never predict an rscore of 40.
+
+So: **we improved ranking, not calibration.** That is what design needs, since
+only the top of the ranking gets synthesised. It is not enough if the goal were
+absolute affinity. The next move against compression would be a binder/non-binder
+classification head alongside the regression — not more structural features,
+which §7.3 shows are exhausted.
+
+## 9. What we cut, and why
 
 **Bridging to the Buenrostro 2014 in-vitro assay.** This was in our plan as the
 highest-risk item, with a 20-minute timebox on obtaining the data. The paper
@@ -247,7 +436,7 @@ would mean re-running the authors' image-analysis pipeline on array images that
 are not deposited. We cut it rather than fake a bridge, and the timebox is why
 the rest of the work finished.
 
-## 8. Repository
+## 10. Repository
 
 ```
 src/a51_rna_binding/

@@ -21,6 +21,28 @@ from .features import loop_offsets, MAX_STEM
 
 DEFAULT_MODEL = "multimolecule/rnafm"
 
+# multimolecule exposes one model class per architecture
+MODEL_CLASSES = {
+    "multimolecule/rnafm": "RnaFmModel",
+    "multimolecule/rinalmo": "RiNALMoModel",
+    "multimolecule/ribonanzanet": "RibonanzaNetModel",
+}
+
+
+def _load(model_name: str):
+    """Return (tokenizer, model) for any supported multimolecule checkpoint."""
+    import multimolecule  # noqa: F401  (registers the architectures)
+    from multimolecule import RnaTokenizer
+
+    cls_name = MODEL_CLASSES.get(model_name)
+    if cls_name is None:
+        from transformers import AutoModel
+        model = AutoModel.from_pretrained(model_name, trust_remote_code=False)
+    else:
+        import multimolecule as mm
+        model = getattr(mm, cls_name).from_pretrained(model_name)
+    return RnaTokenizer.from_pretrained(model_name), model
+
 
 def _device():
     import torch
@@ -40,11 +62,10 @@ def embed_sequences(
     index p corresponds to nucleotide p of the input.
     """
     import torch
-    from multimolecule import RnaTokenizer, RnaFmModel
 
     device = device or _device()
-    tok = RnaTokenizer.from_pretrained(model_name)
-    model = RnaFmModel.from_pretrained(model_name).to(device).eval()
+    tok, model = _load(model_name)
+    model = model.to(device).eval()
 
     max_len = max(len(s) for s in seqs)
     hidden = model.config.hidden_size

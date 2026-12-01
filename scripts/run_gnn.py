@@ -1,0 +1,87 @@
+"""Train a base-pair graph neural network and score it on the same splits.
+
+Two questions at once:
+  1. Does encoding the fold as a graph in the *model* beat encoding it as
+     loop-anchored *features* for a gradient-boosted tree?
+  2. Does a higher-capacity model finally show the row-leakage inflation that
+     the dataset's 97% site-sharing statistic predicts? Ridge showed none and
+     boosting showed +0.028; a network trained per-site is the stronger test.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from a51_rna_binding.data import load_interactions, noise_ceiling  # noqa: E402
+from a51_rna_binding.splits import all_splits  # noqa: E402
+from a51_rna_binding.features import protein_onehot  # noqa: E402
+from a51_rna_binding.gnn import GnnConfig, build_graphs, fit_predict_fold  # noqa: E402
+from a51_rna_binding.evaluate import score_predictions, results_table  # noqa: E402
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--splits", nargs="*",
+                    default=["S0_row_random", "S1_site", "S2_cluster", "S3_edit_shell"])
+    ap.add_argument("--max-folds", type=int, default=3)
+    ap.add_argument("--epochs", type=int, default=60)
+    ap.add_argument("--hidden", type=int, default=128)
+    ap.add_argument("--layers", type=int, default=4)
+    ap.add_argument("--out", default="results/tables/gnn.csv")
+    args = ap.parse_args()
+
+    df = load_interactions()
+    ceil = noise_ceiling(df)
+    print(f"{ceil}\n")
+
+    uniq = df.drop_duplicates("aptamer_rna")
+    seqs = uniq["aptamer_rna"].tolist()
+    code = {s: i for i, s in enumerate(seqs)}
+    graphs = build_graphs(seqs, uniq["structure"].tolist())
+    seq_code = df["aptamer_rna"].map(code).to_numpy()
+    print(f"built {len(seqs)} graphs, padded length {graphs[0].shape[1]}")
+
+    P, _ = protein_onehot(df["rbp"].tolist())
+    y = df["y"].to_numpy().astype(np.float32)
+    y_raw, binder = df["y_raw"].to_numpy(), df["binder"].to_numpy()
+
+    cfg = GnnConfig(hidden=args.hidden, layers=args.layers, epochs=args.epochs)
+    splits = all_splits(df)
+    rows = []
+    for sname in args.splits:
+        split = splits[sname]
+        folds = list(zip(split.fold_names, split.folds))[: args.max_folds]
+        print(f"\n=== {sname} ({len(folds)} of {len(split)} folds) ===", flush=True)
+        oof_p, oof_i = [], []
+        for fname, (tr, te) in folds:
+            t = time.time()
+            pred = fit_predict_fold(tr, te, seq_code, graphs, P, y, cfg)
+            oof_p.append(pred)
+            oof_i.append(te)
+            sc = score_predictions(y[te], y_raw[te], binder[te], pred, n_boot=0)
+            print(f"  {fname}: r={sc.pearson:.4f} auprc={sc.auprc:.3f} [{time.time()-t:.0f}s]",
+                  flush=True)
+        idx, pred = np.concatenate(oof_i), np.concatenate(oof_p)
+        sc = score_predictions(y[idx], y_raw[idx], binder[idx], pred, n_boot=300)
+        rows.append({"split": sname, "honest": split.honest, "pooled": sc,
+                     "per_fold": {}, "rung": "GNN_basepair", "model": "gnn"})
+        print(f"  POOLED r={sc.pearson:.4f} ({100*sc.frac_ceiling(ceil.pearson):.0f}% of ceiling)"
+              f" rho={sc.spearman:.3f} auprc={sc.auprc:.3f}", flush=True)
+
+    table = results_table(rows, ceil.pearson)
+    out = ROOT / args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out, index=False)
+    print(f"\nwrote {out}\n")
+    print(table.to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

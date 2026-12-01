@@ -1,0 +1,5 @@
+rung,model,split,honest,n,pearson,ci95,spearman,auprc,pct_ceiling,degenerate
+GNN_basepair,gnn,S0_row_random,False,15111,0.4896,"[0.473, 0.505]",0.4224,0.1627,64.7,False
+GNN_basepair,gnn,S1_site,True,15040,0.4542,"[0.440, 0.469]",0.3904,0.1617,60.0,False
+GNN_basepair,gnn,S2_cluster,True,3338,0.3719,"[0.331, 0.414]",0.3174,0.1634,49.1,False
+GNN_basepair,gnn,S3_edit_shell,True,3643,0.339,"[0.298, 0.376]",0.3211,0.1755,44.8,False

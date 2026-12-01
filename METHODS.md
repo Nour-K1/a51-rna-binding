@@ -97,10 +97,26 @@ information supplied rather than in optimiser luck. It is solved through the
 Gram matrix, which makes re-solving for another regularisation strength nearly
 free and the built-in alpha search cheap.
 
-Gradient boosting (`sklearn.HistGradientBoostingRegressor`) is the stronger model
-and carries the headline numbers. LightGBM was the first choice but its macOS
-wheel requires a `libomp` that is not installed here; the two are equivalent for
-this purpose.
+Gradient boosting is the stronger model and carries the headline numbers. Both
+LightGBM and `sklearn.HistGradientBoostingRegressor` are implemented
+(`lgbm_fit_predict`, `gbm_fit_predict`) and compared head to head on the same
+splits rather than asserted to be equivalent; the comparison is in the README.
+
+**LightGBM on Apple Silicon.** It needs an OpenMP runtime, and this is a real
+trap: `brew install libomp` installs an **x86_64** dylib whenever Homebrew is the
+Intel build under Rosetta (`HOMEBREW_PREFIX=/usr/local`), which an arm64
+LightGBM wheel cannot load. The wheel's baked rpaths point at
+`/opt/homebrew/opt/libomp`, which does not exist on such a machine.
+
+No new install is needed. The scikit-learn and PyTorch wheels already ship an
+arm64 `libomp.dylib`, so `scripts/fix_lightgbm_openmp.sh` reuses one:
+
+```bash
+cp .venv/lib/python3.11/site-packages/sklearn/.dylibs/libomp.dylib \
+   .venv/lib/python3.11/site-packages/lightgbm/lib/
+install_name_tool -add_rpath @loader_path \
+   .venv/lib/python3.11/site-packages/lightgbm/lib/lib_lightgbm.dylib
+```
 
 For trees the protein is appended as three one-hot columns rather than interacted
 with every RNA feature — trees construct interactions themselves, so the
@@ -118,3 +134,83 @@ uv venv && uv pip install numpy pandas scipy scikit-learn matplotlib ViennaRNA r
 .venv/bin/python scripts/run_attribution.py
 .venv/bin/python -m pytest tests/ -q
 ```
+
+---
+
+# Round two: the computationally heavy methods
+
+The first round produced two negative results — a thermodynamic ensemble and a
+frozen RNA language model both failed to improve on loop-anchored structural
+features. Each of those came with a falsifier, and this round tests them.
+
+## 1. Fine-tuning RNA-FM end to end (`src/a51_rna_binding/finetune.py`)
+
+The obvious objection to "frozen RNA-FM does not help" is that freezing is the
+problem. So the encoder is trained: RNA-FM plus a mean/max-pooled head,
+conditioned on the protein at the head rather than the encoder (with three
+proteins there is nothing for a 100M-parameter encoder to learn about protein
+sequence). Discriminative learning rates, one-cycle schedule, early stopping on
+a site-grouped inner validation slice.
+
+## 2. A base-pair graph neural network (`src/a51_rna_binding/gnn.py`)
+
+The "graphs" direction from the problem statement: nucleotides as nodes,
+backbone and base pairs as edges. Backbone and pairing get **separate weight
+matrices**, because "next along the chain" and "paired with" are different
+relations and averaging them discards the structure. Sites are ≤27 nt, so a
+dense adjacency is 27×27 and message passing is a batched matmul — no graph
+library, ~250k parameters. With 9,850 distinct sites anything larger would
+memorise.
+
+This also re-tests the leakage falsifier: ridge showed no row-random inflation
+and boosting showed +0.028, so a network trained per site is the stronger test.
+
+## 3. Richer structural features (`structural_features_plus`)
+
+L1 encodes each position independently. Binding depends on local context in the
+fold, so L1b adds dinucleotides at adjacent loop-anchored offsets, explicit
+bulge geometry per arm and depth, helix decomposition, and arm asymmetry.
+
+`wt_alignment_features` additionally aligns each variant to each wild type **by
+loop coordinate** and records which positions differ, rather than collapsing it
+to one edit distance. **This is circular on S3**, which is defined by distance to
+the wild types, and is reported on S1/S2 only.
+
+## 4. RibonanzaNet (`multimolecule/ribonanzanet`)
+
+A second RNA model, trained on chemical mapping rather than masked language
+modelling, so it tests whether the RNA-FM result is model-specific. 11.4M
+parameters, hidden 256. Note this is an **unofficial** MultiMolecule port
+(AGPL-3.0); the official weights are distributed through Kaggle.
+
+## 5. ZHMolGraph-style network guidance (`src/a51_rna_binding/network_guided.py`)
+
+ZHMolGraph runs a GNN over the known RNA-protein interaction network with
+language-model embeddings as node features. Adapting it needs one honest
+adjustment: this network is bipartite with **three** protein nodes, and under any
+site-grouped split a test RNA has *no* edges in the training graph, so bipartite
+message passing from its own neighbours returns nothing.
+
+What transfers is the other half of the idea — propagate labels along RNA-RNA
+similarity, so an unmeasured site inherits from the measured sites it resembles.
+All propagation is computed per fold from training labels only.
+
+This makes a sharp, falsifiable prediction: on S2, where every test site is
+*guaranteed* to have no training relative within 3 edits, propagation must
+collapse to nothing. If it does not, the split is not doing what we claim.
+
+## 6. ESM-2 protein embeddings (`src/a51_rna_binding/protein_embed.py`)
+
+The amino-acid composition descriptor failed badly in round one — by composition
+MS2 sits closer to PP7 than to Qβ, inverting the real homology. ESM-2 gets the
+geometry right:
+
+| pair | ESM-2 cosine | sequence identity |
+|---|---|---|
+| MS2–Qβ | 0.9897 | 0.293 |
+| PP7–Qβ | 0.9712 | 0.241 |
+| PP7–MS2 | 0.9625 | 0.202 |
+
+Exact rank agreement. Whether that *helps* leave-one-protein-out is a separate
+question, and with three proteins any representation remains a three-point
+lookup.

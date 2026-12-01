@@ -110,3 +110,38 @@ def mean_fit_predict():
     def f(Xtr, ytr, Xte):
         return np.full(len(Xte), ytr.mean())
     return f
+
+
+def lgbm_fit_predict(
+    n_estimators: int = 600, learning_rate: float = 0.05, num_leaves: int = 31,
+    min_child_samples: int = 20, subsample: float = 0.9, colsample_bytree: float = 0.8,
+    seed: int = 0, n_jobs: int = -1,
+):
+    """LightGBM with an early-stopping slice carved from the training rows.
+
+    Kept alongside the sklearn booster rather than replacing it: every number
+    already reported was produced by HistGradientBoosting, so the two are
+    compared explicitly before any result is restated.
+    """
+    import lightgbm as lgb
+
+    def f(Xtr, ytr, Xte):
+        rng = np.random.default_rng(seed)
+        n = len(Xtr)
+        perm = rng.permutation(n)
+        n_val = max(200, int(0.15 * n))
+        val, sub = perm[:n_val], perm[n_val:]
+        m = lgb.LGBMRegressor(
+            n_estimators=n_estimators, learning_rate=learning_rate,
+            num_leaves=num_leaves, min_child_samples=min_child_samples,
+            subsample=subsample, subsample_freq=1, colsample_bytree=colsample_bytree,
+            random_state=seed, n_jobs=n_jobs, verbose=-1,
+        )
+        m.fit(
+            Xtr[sub], ytr[sub],
+            eval_set=[(Xtr[val], ytr[val])],
+            callbacks=[lgb.early_stopping(50, verbose=False), lgb.log_evaluation(0)],
+        )
+        return m.predict(Xte)
+
+    return f

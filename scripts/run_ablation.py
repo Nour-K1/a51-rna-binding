@@ -12,7 +12,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from a51_rna_binding.data import load_interactions, noise_ceiling  # noqa: E402
+from a51_rna_binding.data import load_interactions, load_proteins, noise_ceiling  # noqa: E402
 from a51_rna_binding.splits import all_splits  # noqa: E402
 from a51_rna_binding import rungs as R  # noqa: E402
 from a51_rna_binding.models import ridge_cv_fit_predict, gbm_fit_predict  # noqa: E402
@@ -36,7 +36,7 @@ def main() -> None:
     print(f"{ceil}\n")
 
     splits = all_splits(df)
-    extra: dict = {}
+    extra: dict = {"rbp_table": load_proteins()}
     for name, path in (("ensemble", "cache/ensemble.npz"), ("rnalm", args.rnalm_cache)):
         p = ROOT / path
         if p.exists():
