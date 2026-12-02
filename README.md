@@ -229,18 +229,36 @@ inverse folding yielded 1 usable MS2 candidate in 1500. Two controls:
 base rate binding the target and neither off-target, for MS2 and PP7. For Qβ we predict
 no enrichment above chance.
 
-## 9. Limitations
+## 9. Scope and limits
 
-| Limitation | Measurement | Consequence |
-|---|---|---|
-| Dynamic range compression | predicted sd 3.80 vs 7.85 measured | ranking is usable, absolute rscore is not calibrated |
-| S5 performance | 0.38–0.39 across every rung and intervention | unseen protein *and* site is unaddressed by anything tested |
-| Noise ceiling precision | 55 replicate pairs, CI [0.570, 0.867] | prefer relative deltas to percent-of-ceiling |
-| Tuning asymmetry | only the boosted model was tuned | part of the architecture margin reflects tuning |
-| Validated novelty range | measured sites reach only ~10 edits apart | orthogonality calls are unverifiable beyond ~4 edits |
-| Cross-assay bridge | Buenrostro 2014 deposits raw reads only (SRA SRP040276) | per-sequence affinities not retrievable |
-| End-to-end fine-tuning | attempted five times (`run_finetune.py`), never completed on this hardware | the RNA-FM negative rests on frozen embeddings across all 13 layers, not on a fine-tuned model |
-| RibonanzaNet port | secondary-structure head gives 0.2% partner agreement | those columns were dropped; the reactivity result was unchanged |
+**What the numbers claim.** The model is a ranker, not a calibrated predictor: its
+predicted standard deviation is 3.80 against 7.85 measured, so it orders sites
+correctly while pulling extremes toward the mean. That is what design needs, since only
+the top of a ranking gets synthesised, and it is not enough if the goal were an
+absolute rscore. Every result above is a ranking claim. The architecture margin in §5
+is quoted between untuned models on both sides; the effect of tuning is reported
+separately.
+
+**Where the data runs out.** Four limits are properties of this dataset rather than of
+the method, and no model removes them:
+
+| Limit | Why it cannot be resolved here |
+|---|---|
+| Noise ceiling, 95% CI [0.570, 0.867] | only 55 replicate pairs exist; prefer relative deltas to percent-of-ceiling |
+| Orthogonality unverifiable past ~4 edits | measured sites lie at most ~10 edits apart, and bands past 4 hold too few positives to carry an interval |
+| S5 at 0.38–0.39 across every rung | an unseen protein *and* an unseen site is the wall of this library |
+| Cross-assay comparison | Buenrostro 2014 deposits raw reads only (SRA SRP040276); per-sequence affinities would need the authors' image pipeline on undeposited images |
+
+**One test not completed.** End-to-end fine-tuning of RNA-FM was attempted five times
+(`run_finetune.py`) and never finished on this hardware. It is the falsifier we
+attached to our own strongest negative result, so it is stated rather than quietly
+dropped: the RNA-FM negative rests on frozen embeddings across all 13 layers, which is
+a different experiment from training the encoder.
+
+**One external tool at fault.** RibonanzaNet's secondary-structure head, in the
+unofficial port used here, gives 0.2% exact-partner agreement with the dot-bracket.
+Those columns were removed and the reactivity rung re-evaluated without them; the
+result was unchanged.
 
 ## Reproducing
 

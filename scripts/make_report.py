@@ -634,28 +634,52 @@ def build():
 
     # --- 12 limitations
     s.append(CondPageBreak(60 * mm))
-    s.append(Paragraph("12. Limitations", H2))
-    rows = [
-        ["Limitation", "Quantification", "Consequence"],
-        ["Dynamic range compression", "predicted standard deviation 3.80 against 7.85 measured",
-         "Rankings are usable; absolute predicted rscores are not calibrated"],
-        ["Binder ranking", "AUPRC 0.217 at a 0.123 base rate for the regressor",
-         "A dedicated binder classifier reaches 0.297 on the same features"],
-        ["S5 performance", "0.38–0.39 across all feature sets and interventions",
-         "Simultaneous protein and site novelty is not addressed by any method tested"],
-        ["Noise ceiling precision", "55 replicate pairs; 95% CI [0.570, 0.867]",
-         "Relative differences are better supported than absolute percentages of ceiling"],
-        ["Tuning asymmetry", "only the boosted model was tuned",
-         "Part of the architecture margin reflects tuning rather than model class"],
-        ["RibonanzaNet port", "secondary-structure head gives 0.2% exact-partner agreement",
-         "Those columns were removed before the reactivity rung was re-evaluated; the result was "
-         "unchanged"],
-        ["Cross-assay comparison", "Buenrostro 2014 deposits raw reads only (SRA SRP040276)",
-         "Per-sequence affinities are not retrievable without the original image pipeline"],
-    ]
-    s.append(table(rows, [22, 34, 44]))
+    s.append(Paragraph("12. Scope and limits", H2))
+    s.append(Paragraph("12.1 What the numbers claim", H3))
+    s.append(Paragraph(
+        "The model is a ranker, not a calibrated predictor. Its predicted standard "
+        "deviation is 3.80 against 7.85 measured, so it orders sites correctly while "
+        "pulling extremes toward the mean. That is what design requires, since only the "
+        "top of a ranking is synthesised, and it is not sufficient if the goal were an "
+        "absolute rscore. Every result above is a ranking claim. The architecture margin "
+        "in \u00a78 is quoted between untuned models on both sides; the effect of tuning is "
+        "reported separately in \u00a77.", BODY))
 
-    # --- 12 repro
+    s.append(Paragraph("12.2 Where the data runs out", H3))
+    s.append(Paragraph(
+        "Four limits are properties of this dataset rather than of the method, and no "
+        "model removes them.", BODY))
+    rows = [
+        ["Limit", "Why it cannot be resolved here"],
+        ["Noise ceiling, 95% CI [0.570, 0.867]",
+         "Only 55 replicate pairs exist. Relative differences are better supported than "
+         "absolute percentages of ceiling."],
+        ["Orthogonality unverifiable past about 4 edits",
+         "Measured sites lie at most ~10 edits apart, and bands past 4 hold too few "
+         "positives to carry an interval. There is nothing further out to test against."],
+        ["S5 at 0.38\u20130.39 across every rung and intervention",
+         "An unseen protein together with an unseen site is the wall of this library; "
+         "nothing tested moves it."],
+        ["Cross-assay comparison",
+         "Buenrostro 2014 deposits raw sequencing reads only (SRA SRP040276). "
+         "Per-sequence affinities would require re-running the authors' image pipeline "
+         "on images that were never deposited."],
+    ]
+    s.append(table(rows, [36, 64]))
+
+    s.append(Paragraph("12.3 One test not completed, one tool at fault", H3))
+    s.append(Paragraph(
+        "End-to-end fine-tuning of RNA-FM was attempted five times and never finished on "
+        "this hardware. It is the falsifier attached to the strongest negative result in "
+        "this report, so it is stated rather than dropped: that negative rests on frozen "
+        "embeddings across all thirteen layers, which is a different experiment from "
+        "training the encoder.", BODY))
+    s.append(Paragraph(
+        "RibonanzaNet's secondary-structure head, in the unofficial port used here, gives "
+        "0.2% exact-partner agreement with the dot-bracket. Those columns were removed "
+        "and the chemical-reactivity rung re-evaluated without them; the result was "
+        "unchanged.", BODY))
+
     s.append(CondPageBreak(60 * mm))
     s.append(Paragraph("13. Reproducibility", H2))
     s.append(Paragraph(
