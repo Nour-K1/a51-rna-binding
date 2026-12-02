@@ -1,0 +1,13 @@
+target,filter,n_candidates,n_positive,recall_at_k,random_recall,lift
+MS2,none,1421,22,0.2273,0.0352,6.46
+MS2,most foldable 70%,994,10,0.2,0.0503,3.98
+MS2,most foldable 50%,710,5,0.0,0.0704,0.0
+MS2,most foldable 30%,426,2,0.0,0.1174,0.0
+PP7,none,1421,65,0.1385,0.0352,3.94
+PP7,most foldable 70%,994,52,0.1923,0.0503,3.82
+PP7,most foldable 50%,710,35,0.2,0.0704,2.84
+PP7,most foldable 30%,426,14,0.3571,0.1174,3.04
+Qb,none,1421,116,0.1121,0.0352,3.19
+Qb,most foldable 70%,994,77,0.039,0.0503,0.77
+Qb,most foldable 50%,710,53,0.0566,0.0704,0.8
+Qb,most foldable 30%,426,35,0.0571,0.1174,0.49

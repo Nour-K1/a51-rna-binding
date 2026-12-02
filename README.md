@@ -5,7 +5,7 @@ A51 Hackathon, 1–2 December 2026. Dataset: Katz et al., *Nat Commun* 12:1576 (
 > **The question.** Can function prediction on this assay be improved by bringing in
 > information from outside it?
 >
-> **The answer.** We beat a deep-network baseline by **+0.075 to +0.132**. None of the
+> **The answer.** We beat a deep-network baseline by **+0.068 to +0.141**. None of the
 > six external sources we tested contributes any of it. The gain comes from secondary
 > structure already shipped in the CSV — specifically twelve descriptors of hairpin
 > shape — plus hyperparameter tuning.
@@ -19,20 +19,22 @@ the numbers. Everything regenerates at a fixed seed.
 
 | # | Step | Claim | Script | Table |
 |---|---|---|---|---|
-| 1 | **Calibrate the label** | Clipping at −20 reproduces the published r = 0.76 replicate ceiling | `data.py` | — |
-| 2 | **Build honest splits** | Six splits; S2's 3-edit separation verified at 0.0% vs 83.1% on S1 | `splits.py` | — |
+| 1 | **Calibrate the label** | Clipping at −20 reproduces the published r = 0.76 replicate ceiling; clipping harder scores better and means less | `data.py`, `make_story_tables.py` | `label_calibration.csv` |
+| 2 | **Build honest splits** | Six splits; S2's 3-edit separation verified at 0.0% vs 84.2% on S1 | `splits.py`, `make_story_tables.py` | `split_coverage.csv`, `clustering.csv` |
+| 2b | **Measure the leak** | Inflation rises with capacity and plateaus near 0.035, because the proteins agree far less than replicates do | `make_story_tables.py` | `leakage_by_capacity.csv`, `cross_protein.csv`, `promiscuity.csv` |
 | 3 | **Ablation ladder** | Only structure helps; four external rungs are flat or negative | `run_ablation.py` | `ablation_full_lgbm.csv` |
 | 3b | **Which structure** | Twelve aggregate shape descriptors, not the positional encoding | `run_feature_families.py` | `feature_families.csv`, `scalar_ablation.csv` |
 | 4 | **RNA language models** | All 13 RNA-FM layers lose to counting 4-mers | `sweep_rnafm_layers.py` | `rnafm_layers.csv` |
 | 5 | **RibonanzaNet** | Neither its hidden states nor its reactivity heads help | `compute_chemical.py` | `ablation_ribonanza.csv`, `ablation_chemical.csv` |
 | 6 | **Thermodynamics as a model term** | Optimal coefficient is 0: the library was designed to fold | `run_thermo_term.py` | `thermo_term.csv` |
 | 7 | **Protein side** | ESM-2 has the geometry right and still destroys transfer | `run_lopo.py`, `run_network_guided.py` | `lopo.csv`, `network_guided.csv` |
-| 8 | **Architectures** | Trees beat CNN, GNN and MLP on correlation | `run_cnn.py`, `run_gnn.py`, `run_mlp.py` | `cnn_*.csv`, `gnn.csv`, `mlp.csv` |
+| 8 | **Architectures** | Trees beat CNN, GNN and MLP on correlation, on matched folds | `run_cnn.py`, `run_gnn.py`, `run_mlp.py` | `cnn_*.csv`, `gnn.csv`, `mlp.csv`, `matched_folds_lgbm.csv` |
 | 9 | **Tuning** | Worth more than all six external sources combined | `tune_gbm.py` | `tuned_eval.csv` |
-| 10 | **What it learned** | Loop dominates; each protein has its own profile | `run_attribution.py`, `run_specificity.py` | `attribution_*.csv`, `specificity.csv` |
+| 9b | **Is it physical?** | The gain concentrates where the mutation changed the fold, and the biology is in the raw rates | `make_story_tables.py` | `localisation.csv`, `design_family_binders.csv` |
+| 10 | **What it learned** | Loop dominates; each protein has its own profile; we gain specificity over the baseline, not just overall r | `run_attribution.py`, `run_specificity.py`, `run_specificity_baseline.py` | `attribution_*.csv`, `specificity.csv`, `specificity_baseline.csv` |
 | 11 | **Where to trust it** | Folding energy predicts error; retaining 30% cuts error by 30% | `run_confidence.py`, `run_calibration.py` | `confidence*.csv`, `calibration.csv` |
 | 11b | **Objective and scope** | A classifier beats the regressor at binder ranking; per-protein models add AUPRC; pruning features changes nothing | `run_classifier.py`, `run_per_protein.py` | `classifier.csv`, `per_protein.csv`, `feature_pruning.csv` |
-| 12 | **Design** | Validated orthogonality calls, then candidates inside the validated band | `run_ortho_by_novelty.py`, `run_design_motif.py` | `ortho_by_novelty.csv`, `design_validated.csv` |
+| 12 | **Design** | Validated orthogonality calls, then candidates inside the validated band; foldability guides trust, not selection | `run_ortho_by_novelty.py`, `run_design_motif.py` | `ortho_by_novelty.csv`, `design_validated.csv`, `design_confidence_filter.csv` |
 
 ---
 
@@ -67,9 +69,11 @@ percentages of ceiling.
 | S5 LOPO-strict | an unseen protein *and* an unseen site |
 
 Single linkage is unusable here — a dense mutational scan chains 83.5% of sites into
-one cluster — so clustering is greedy-centroid, then every test row whose site has a
-training relative within 3 edits is pruned. Verified independently: label propagation
-finds a close relative for 83.1% of S1 test rows and **0.0%** of S2 rows.
+one cluster — so clustering is greedy-centroid (3,588 clusters, largest 3.1%), then
+every test row whose site has a training relative within 3 edits is pruned. Verified
+independently with a neighbour lookup rather than with the code that built the splits:
+a close relative exists for 98.5% of S0 rows, 84.2% of S1 rows, and **0.0%** of S2 and
+S3 rows.
 
 ## 3. The ablation ladder
 
@@ -146,29 +150,41 @@ values seen in training.
 | GNN over base pairs | 0.4542 | 0.3719 | 0.3390 | no |
 | MLP 1024-512 multi-head | 0.5155 | 0.4482 | 0.3518 | no |
 
-**Fair margin over the deep-net baseline, nothing tuned: +0.075 / +0.079 / +0.132.**
+The CNN and GNN rows above pool the first three of five site-grouped folds, because
+`run_cnn.py` and `run_gnn.py` default to `--max-folds 3`; the tree rows pool all five.
+Re-scoring the trees on exactly those three folds (`matched_folds_lgbm.csv`) gives
+0.5363 / 0.4625 / 0.4150, so the comparison below is a difference on identical rows:
+
+**Fair margin over the deep-net baseline, nothing tuned: +0.068 / +0.072 / +0.141.**
 
 Tuning then adds **+0.019 on average and +0.045 on the hardest split** — more than all
 six external sources combined. Searched on S1 fold-0 training rows only, with a
 site-grouped inner validation, and frozen before any test evaluation.
 
-Row-leakage, measured across model classes: −0.006 ridge, +0.028 trees, +0.034 CNN,
+Row-leakage, measured across model classes: −0.003 ridge, +0.022 trees, +0.034 CNN,
 +0.035 GNN. Inflation rises with capacity and plateaus near 0.035 — far short of what
 the 97% site-sharing statistic suggests, because site-level agreement *between*
-proteins is only 0.29–0.39 against 0.757 within.
+proteins is only 0.29–0.39 against 0.757 within, and of 6,003 sites measured against
+all three proteins only 312 bind more than one.
 
 ## 6. Is the gain biological?
 
 | Perturbation | n | L0 | L1 | gain |
 |---|---|---|---|---|
-| structure disrupted | 1,207 | 0.422 | 0.511 | **+0.089** |
-| structure preserved | 4,775 | 0.417 | 0.460 | +0.043 |
+| fold disrupted by the mutation | 941 | 0.3667 | 0.4499 | **+0.083** |
+| fold preserved (equals the wild type's) | 4,775 | 0.4385 | 0.4587 | +0.020 |
 
-Fold features help about twice as much where the fold actually varies. The effect also
-reproduces on the CNN (+0.068 on S3), an architecture sharing nothing with trees.
+Fold features help several times more where the fold actually varies. We defend the two
+absolute gains rather than their ratio: 266 of these 5,982 rows are wild types,
+controls and literature sites carrying no pairing annotation, and the ratio moves
+between 2.1× and 4.1× depending on whether they are excluded (as here) or assigned to
+a group. The direction and rough size hold under every choice. The effect also
+reproduces on the CNN (+0.014 / +0.020 / +0.068 across S1/S2/S3), an architecture
+sharing nothing with trees.
 
 The data carry the stated biology: **36.7%** of variants bind when the stem is altered
-but pairing is preserved, against **7.0%** when the loop is altered. In-silico
+but pairing and GC are preserved, **25.7%** when GC is not preserved, **15.4%** when
+pairing is broken, and **10.4%** when the loop is altered. In-silico
 mutagenesis recovers it without being told — loop/stem sensitivity ratio 1.35 (MS2),
 1.30 (PP7), 1.19 (Qβ), decaying with distance from the loop, with Qβ showing its own
 maximum at offset −8.
@@ -224,6 +240,13 @@ inverse folding yielded 1 usable MS2 candidate in 1500. Two controls:
   unoptimised seeds (2.3×) and PP7 0.261 against 0.099 (2.6×).
 - **Run stability.** Three runs share no sequences. The *procedure* is reproducible;
   the specific sequences are draws from a pool and are presented as examples.
+
+Candidates are deliberately **not** filtered by predicted foldability
+(`design_confidence_filter.csv`). Doing so destroys the selection: orthogonal binders
+are over-represented among *less* stable sites, because bulges destabilise stems and
+bulges are what these proteins read, so filtering MS2 candidates on stability takes
+enrichment from 6.5× to 0.0×. Foldability is used to say where the model is reliable
+(§7), not to choose what to synthesise.
 
 **Falsifier.** Synthesise the top 50 per target from this procedure. We predict ≥2× the
 base rate binding the target and neither off-target, for MS2 and PP7. For Qβ we predict

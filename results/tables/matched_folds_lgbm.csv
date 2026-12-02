@@ -1,0 +1,7 @@
+rung,split,folds_used,folds_total,n,pearson,ci95,spearman,auprc
+L0_sequence,S1_site,3,5,15040,0.5203,"[0.506, 0.535]",0.4342,0.2155
+L0_sequence,S2_cluster,3,5,3338,0.4275,"[0.391, 0.469]",0.337,0.1418
+L0_sequence,S3_edit_shell,1,1,3643,0.3725,"[0.339, 0.404]",0.306,0.1896
+L1_structure,S1_site,3,5,15040,0.5363,"[0.522, 0.552]",0.4439,0.2239
+L1_structure,S2_cluster,3,5,3338,0.4625,"[0.426, 0.499]",0.3759,0.1685
+L1_structure,S3_edit_shell,1,1,3643,0.415,"[0.383, 0.445]",0.3448,0.2093

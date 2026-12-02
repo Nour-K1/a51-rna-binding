@@ -1,0 +1,8 @@
+family,n,pct_strong,binder_threshold
+"stem changed, pairing preserved, GC preserved",592,36.7,3.5
+wild type / control / literature,247,28.3,3.5
+"stem changed, pairing preserved, GC not preserved",938,25.7,3.5
+"stem changed, pairing NOT preserved",573,15.4,3.5
+"other, pairing preserved",4100,12.5,3.5
+loop changed,280,10.4,3.5
+"other, pairing NOT preserved",1548,9.9,3.5

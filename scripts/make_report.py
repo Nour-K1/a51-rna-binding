@@ -172,8 +172,9 @@ def build():
         "site has any training site within 3 edits. This removes roughly three quarters of each test "
         "fold.", BODY))
     s.append(Paragraph(
-        "The pruning was verified independently: label propagation along RNA–RNA similarity finds a "
-        "training relative within 3 edits for 83.1% of S1 test rows and 0.0% of S2 test rows.", BODY))
+        "The pruning was verified independently, with a neighbour lookup rather than with the code "
+        "that built the splits: a training relative within 3 edits exists for 98.5% of S0 test rows, "
+        "84.2% of S1 test rows, and 0.0% of S2 and S3 test rows.", BODY))
     s.append(Paragraph(
         "Columns excluded from all feature matrices: design_class (prefixed with the protein the "
         "variant was designed against), edit distances to each wild type (used to define S3), "
@@ -369,9 +370,12 @@ def build():
     s.append(Spacer(1, 4))
     s.append(Paragraph(
         "The sequence-only CNN corresponds to the published approach: a deep network trained on the "
-        "assay with no external information. With no model tuned, the margin of the boosted model over "
-        "that baseline is +0.075 on unseen sites, +0.079 on unseen clusters and +0.132 on sites far "
-        "from a wild type.", BODY))
+        "assay with no external information. The CNN and GNN rows pool the first three of five "
+        "site-grouped folds, since run_cnn.py and run_gnn.py default to --max-folds 3, while the tree "
+        "rows pool all five; re-scoring the trees on those same three folds gives 0.5363, 0.4625 and "
+        "0.4150 (matched_folds_lgbm.csv). On identical rows, with no model tuned, the margin of the "
+        "boosted model over that baseline is +0.068 on unseen sites, +0.072 on unseen clusters and "
+        "+0.141 on sites far from a wild type.", BODY))
     s.append(Paragraph(
         "Adding structure channels to the CNN improves it by +0.014, +0.020 and +0.068 on the same "
         "three splits, reproducing the direction and the split-dependence of the effect observed in "
@@ -410,8 +414,8 @@ def build():
     s.append(Spacer(1, 5))
 
     s.append(Paragraph(
-        "Row-level leakage was quantified by comparing S0 with S1 across model classes: −0.006 for "
-        "ridge, +0.028 for boosted trees, +0.034 for the CNN and +0.035 for the GNN. Inflation "
+        "Row-level leakage was quantified by comparing S0 with S1 across model classes: −0.003 for "
+        "ridge, +0.022 for boosted trees, +0.034 for the CNN and +0.035 for the GNN. Inflation "
         "increases with model capacity and plateaus near 0.035. Site-level agreement between proteins "
         "is 0.294 (MS2–PP7), 0.340 (MS2–Qβ) and 0.388 (PP7–Qβ), against 0.757 for replicates of the "
         "same pair; of 6,003 fully crossed sites only 312 bind more than one protein.", BODY))
@@ -424,18 +428,23 @@ def build():
         "separating variants whose designed secondary structure is preserved from those "
         "whose structure is disrupted.", BODY))
     rows = [["Perturbation", "n", "L0", "L1", "gain"],
-            ["structure disrupted", "1,207", "0.422", "0.511", "<b>+0.089</b>"],
-            ["structure preserved", "4,775", "0.417", "0.460", "+0.043"]]
+            ["fold disrupted by the mutation", "941", "0.3667", "0.4499", "<b>+0.083</b>"],
+            ["fold preserved (equals the wild type's)", "4,775", "0.4385", "0.4587", "+0.020"]]
     s.append(table(rows, [34, 12, 14, 14, 16], align_right=(1, 2, 3, 4)))
     s.append(Spacer(1, 4))
     s.append(Paragraph(
-        "Fold features help about twice as much where the fold varies. The ratio is "
-        "model-dependent: 2.1:1 for HistGradientBoosting, 2.0:1 for LightGBM and 17:1 "
-        "for ridge. The effect also reproduces on the convolutional network (+0.068 on "
-        "the edit-shell split), an architecture sharing no inductive bias with trees.", BODY))
+        "Fold features help several times more where the fold varies. The two absolute "
+        "gains are what this report defends, not their ratio: 266 of these 5,982 rows are "
+        "wild types, controls and literature sites carrying no pairing annotation, and the "
+        "ratio moves between 2.1:1 and 4.1:1 depending on whether they are excluded, as "
+        "here, or assigned to a group. The direction and rough size hold under every "
+        "choice. The effect also reproduces on the convolutional network (+0.014, +0.020 "
+        "and +0.068 across the three splits), an architecture sharing no inductive bias "
+        "with trees.", BODY))
     s.append(Paragraph(
         "The data carry the stated biology independently: 36.7% of variants bind when "
-        "the stem is altered but pairing is preserved, against 7.0% when the loop is "
+        "the stem is altered but pairing and GC are preserved, 25.7% when GC is not "
+        "preserved, 15.4% when pairing is broken and 10.4% when the loop is "
         "altered. In-silico mutagenesis over 1,200 sites, with the fold held fixed, "
         "recovers it without being told: loop/stem sensitivity ratio 1.35 (MS2), 1.30 "
         "(PP7), 1.19 (Q\u03b2), decaying with distance from the loop, with Q\u03b2 showing its "

@@ -1,0 +1,5 @@
+model,capacity,S0_row_random,S1_site,inflation
+ridge regression,low,0.4596,0.4623,-0.0027
+gradient-boosted trees,medium,0.5647,0.5425,0.0222
+1-D convolutional net,high,0.516,0.4817,0.0343
+base-pair graph network,high,0.4896,0.4542,0.0354

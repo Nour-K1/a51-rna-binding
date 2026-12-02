@@ -1,0 +1,5 @@
+split,question,n_test_rows,pct_with_close_train_relative
+S0_row_random,none -- leaks sites across the split; reported only to show the inflation,25063,98.5
+S1_site,"a site we have never measured, against a known protein",25063,84.2
+S2_cluster,a site with no relative within 3 edits anywhere in training,5982,0.0
+S3_edit_shell,"a site far from every wild type (>=10 edits), trained only on <=6",3643,0.0

@@ -1,0 +1,8 @@
+treatment,replicate_r,ci_low,ci_high,n_pairs,distinct_values_kept,note
+raw rscore,0.6358,0.3215,0.9022,55,110,heavy negative tail dominates Pearson
+clip at -40,0.7451,0.5379,0.885,55,102,
+clip at -20,0.7572,0.5704,0.8672,55,93,chosen: reproduces the published 0.76
+clip at -10,0.8225,0.5905,0.9178,55,83,
+clip at -5,0.8804,0.6101,0.9535,55,78,
+clip at -2,0.9105,0.6042,0.9689,55,68,
+signed log1p,0.6924,0.5054,0.8321,55,110,compresses the tail smoothly

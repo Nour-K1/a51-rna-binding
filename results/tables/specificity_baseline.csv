@@ -1,0 +1,5 @@
+split,model,folds_used,folds_total,n,overall_r,overall_rho,specificity,binder_ap
+S1_site,CNN sequence only,3,5,15040,0.4682,0.3946,0.1999,0.1771
+S1_site,CNN + predicted structure,3,5,15040,0.4858,0.4189,0.2396,0.1969
+S1_site,"boosted trees, k-mers only",3,5,15040,0.5203,0.4342,0.2719,0.2155
+S1_site,boosted trees + hairpin structure,3,5,15040,0.5363,0.4439,0.2813,0.2239
