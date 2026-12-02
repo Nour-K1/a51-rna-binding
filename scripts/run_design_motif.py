@@ -152,18 +152,23 @@ def main() -> None:
                     seeds.append(s)
             seeds = list(dict.fromkeys(seeds))
 
-            improved = []
+            # independent seeds often converge on the same optimum, which would
+            # make the score table's index non-unique
+            improved = {}
             for s in seeds:
                 best, sc = hill_climb(s, wt_struct, score_fn, rng, steps=args.hill_steps)
-                improved.append((best, sc))
-            seqs = [s for s, _ in improved]
+                if best not in improved or sc > improved[best]:
+                    improved[best] = sc
+            seqs = list(improved)
+            if not seqs:
+                continue
 
             P = probs_for(seqs, wt_struct)
             nov = process.cdist(seqs, measured, scorer=Levenshtein.distance,
                                 workers=-1, dtype=np.uint8).min(axis=1)
             is_argmax = P.values.argmax(axis=1) == list(P.columns).index(t)
             ok = (nov >= args.min_novelty) & (nov <= args.max_novelty) & is_argmax
-            score = np.array([sc for _, sc in improved])
+            score = np.array([improved[q] for q in seqs])
             if run == 0:
                 print(f"  {t}: {len(seeds)} seeds -> {int(ok.sum())} eligible "
                       f"({args.min_novelty}-{args.max_novelty} edits from any measured "
@@ -178,7 +183,7 @@ def main() -> None:
             judge_scores = score_with(judge, t, chosen, wt_struct)
             # the same seeds scored by the judge, as the baseline the search
             # must beat for the gain to be real rather than score-fitting
-            seed_judge = score_with(judge, t, seeds[: min(len(seeds), 40)], wt_struct)
+            seed_judge = score_with(judge, t, list(dict.fromkeys(seeds))[:40], wt_struct)
             for i, seq in zip(keep, chosen):
                 r = sel.loc[sel["sequence"] == seq].iloc[0]
                 picks.append({

@@ -43,6 +43,27 @@ from a51_rna_binding import rungs as R  # noqa: E402
 from a51_rna_binding.models import lgbm_classifier_fit_predict  # noqa: E402
 from a51_rna_binding.evaluate import recall_at_k  # noqa: E402
 
+
+def lift_ci(truly, score, k, n_boot=4000, seed=0):
+    """Bootstrap interval on the lift. Essential here: some bands hold two
+    positives, where a point estimate carries no information at all."""
+    truly = np.asarray(truly, dtype=int)
+    score = np.asarray(score, dtype=float)
+    n = len(truly)
+    rng = np.random.default_rng(seed)
+    out = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, n, n)
+        tb, sb = truly[idx], score[idx]
+        if tb.sum() == 0:
+            continue
+        kk = min(k, n)
+        rec = tb[np.argsort(-sb)[:kk]].sum() / tb.sum()
+        out.append(rec / (kk / n))
+    if not out:
+        return float("nan"), float("nan")
+    return tuple(float(v) for v in np.percentile(out, [2.5, 97.5]))
+
 OFF_THR = 1.0
 BANDS = [(1, 2), (3, 4), (5, 6), (7, 10), (11, 40)]
 
@@ -106,8 +127,8 @@ def main() -> None:
     print(f"\n{len(common)} fully crossed held-out sites, "
           f"novelty {int(nov.min())}-{int(nov.max())} edits\n")
 
-    print(f"{'target':<7}{'novelty band':<16}{'sites':>7}{'pos':>5}{'k':>5}"
-          f"{'recall':>9}{'random':>9}{'lift':>8}")
+    print(f"{'target':<7}{'novelty band':<14}{'sites':>6}{'pos':>5}{'lift':>8}"
+          f"{'95% CI':>16}")
     rows = []
     for t in PROTEINS:
         off = [p for p in PROTEINS if p != t]
@@ -124,18 +145,25 @@ def main() -> None:
             if npos == 0:
                 continue
             lift = r / base
+            lo_ci, hi_ci = lift_ci(truly_all[m], score_all[m], k)
+            excludes_1 = lo_ci > 1.0
             rows.append({"target": t, "band": f"{lo}-{hi}", "n_sites": int(m.sum()),
                          "n_positive": npos, "k": k, "recall": round(r, 4),
-                         "random_recall": round(base, 4), "lift": round(lift, 2)})
-            print(f"{t:<7}{f'{lo}-{hi} edits':<16}{int(m.sum()):>7}{npos:>5}{k:>5}"
-                  f"{r:>9.3f}{base:>9.3f}{lift:>8.1f}x")
+                         "random_recall": round(base, 4), "lift": round(lift, 2),
+                         "lift_lo": round(lo_ci, 2), "lift_hi": round(hi_ci, 2),
+                         "excludes_chance": bool(excludes_1)})
+            flag = "  significant" if excludes_1 else ""
+            print(f"{t:<7}{f'{lo}-{hi} edits':<14}{int(m.sum()):>6}{npos:>5}"
+                  f"{lift:>7.1f}x  [{lo_ci:>4.1f}, {hi_ci:>5.1f}]{flag}")
         print()
 
     out = pd.DataFrame(rows)
     out.to_csv(ROOT / args.out, index=False)
     print(f"wrote {ROOT / args.out}")
-    print("\nThe 6-12 band is where motif-seeded candidates sit. A lift above 1 there "
-          "supports the design claim at the distance the proposals occupy.")
+    print("\nAn interval containing 1.0 means the band cannot distinguish the scorer "
+          "from random selection,")
+    print("whatever the point estimate suggests. Bands with very few positives will "
+          "always land there.")
 
 
 if __name__ == "__main__":
