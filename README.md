@@ -293,6 +293,8 @@ uv venv && uv pip install numpy pandas scipy scikit-learn lightgbm ViennaRNA \
 .venv/bin/python scripts/compute_embeddings.py
 .venv/bin/python scripts/compute_chemical.py
 .venv/bin/python scripts/run_ablation.py --models lgbm
+.venv/bin/python scripts/make_story_tables.py          # the tables behind sections 1, 2 and 6
+.venv/bin/python scripts/run_specificity_baseline.py   # CNN specificity, on matched folds
 .venv/bin/python -m pytest tests/ -q      # 13 tests
 .venv/bin/python scripts/make_report.py   # regenerates the PDF from the tables
 ```
