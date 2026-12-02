@@ -109,8 +109,9 @@ def build():
         "thermodynamics, RNA-FM embeddings, RibonanzaNet embeddings, RibonanzaNet predicted chemical "
         "reactivity, ESM-2 protein embeddings, and network-guided label propagation. None improved "
         "prediction. The measured improvement over the baseline derives from the secondary structure "
-        "already distributed with the dataset, encoded in loop-anchored coordinates, together with "
-        "hyperparameter optimisation.", BODY))
+        "already distributed with the dataset, together with hyperparameter optimisation. Within "
+        "that structural block, a leave-one-family-out ablation locates the gain in twelve aggregate "
+        "shape descriptors rather than in the position-by-position encoding (§9.3).", BODY))
     s.append(Paragraph(
         "<b>Scope.</b> Every figure here was measured on the splits and label transform "
         "defined in sections 2 and 3, including the specificity metric (§9.1), the MLP "
@@ -439,6 +440,47 @@ def build():
         "recovers it without being told: loop/stem sensitivity ratio 1.35 (MS2), 1.30 "
         "(PP7), 1.19 (Q\u03b2), decaying with distance from the loop, with Q\u03b2 showing its "
         "own maximum at loop offset \u22128.", BODY))
+
+    s.append(Paragraph("9.3 Which structural features carry the gain", H3))
+    s.append(Paragraph(
+        "Feature importance is the wrong instrument here: a one-hot column, a k-mer "
+        "count and a base-pair identity all encode the same nucleotide, and importance "
+        "divides credit between correlated inputs arbitrarily. Each family was therefore "
+        "removed from the full model in turn, which answers the question that matters "
+        "\u2014 what is lost without it.", BODY))
+    rows = [["Family removed", "n", "S1", "S2", "S3", "loss (S1 / S2 / S3)"],
+            ["nothing (full L1)", "\u2014", "0.5425", "0.4701", "0.4150", "\u2014"],
+            ["loop-anchored stem identity", "96", "0.5404", "0.4725", "0.4240",
+             "0.002 / \u22120.002 / \u22120.009"],
+            ["loop interior identity", "48", "0.5374", "0.4733", "0.4063",
+             "0.005 / \u22120.003 / 0.009"],
+            ["base-pair identity by depth", "84", "0.5390", "0.4715", "0.4047",
+             "0.004 / \u22120.001 / 0.010"],
+            ["<b>hairpin geometry scalars</b>", "<b>12</b>", "<b>0.5266</b>",
+             "<b>0.4406</b>", "<b>0.3737</b>", "<b>0.016 / 0.030 / 0.041</b>"],
+            ["all structure (back to L0)", "240", "0.5232", "0.4370", "0.3725",
+             "0.019 / 0.033 / 0.043"]]
+    s.append(table(rows, [30, 7, 12, 12, 12, 27], align_right=(1, 2, 3, 4)))
+    s.append(Spacer(1, 4))
+    s.append(Paragraph(
+        "<b>Twelve scalars account for most of the structural gain</b> \u2014 0.016, 0.030 "
+        "and 0.041 against 0.019, 0.033 and 0.043 for the entire 240-column block. The "
+        "228 positional columns, which encode nucleotide identity at each loop-anchored "
+        "offset, cost between 0.002 and 0.010 when removed, and on two splits their "
+        "removal is a small improvement.", BODY))
+    s.append(Paragraph(
+        "No individual scalar dominates. Removing one costs at most 0.006 on average "
+        "(folding energy per nucleotide 0.0063, loop cytosine count 0.0058, GC fraction "
+        "0.0046, base-pair count 0.0039), against 0.029 for all twelve together. They "
+        "are individually redundant and collectively decisive: each encodes an "
+        "overlapping facet of hairpin shape, so the others absorb any single loss.", BODY))
+    s.append(Paragraph(
+        "This corrects an earlier reading of our own result. Loop-anchored indexing was "
+        "presented as the central idea; the ablation places the gain in aggregate "
+        "geometry instead \u2014 how tightly the hairpin folds, how many pairs it makes, "
+        "what sits in the loop. It is also the more coherent reading, since it explains "
+        "why adding ViennaRNA ensemble terms gained nothing: folding energy per "
+        "nucleotide already carried that information.", BODY))
 
     s.append(Paragraph("9.1 Specificity", H3))
     s.append(Paragraph(

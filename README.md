@@ -7,8 +7,8 @@ A51 Hackathon, 1–2 December 2026. Dataset: Katz et al., *Nat Commun* 12:1576 (
 >
 > **The answer.** We beat a deep-network baseline by **+0.075 to +0.132**. None of the
 > six external sources we tested contributes any of it. The gain comes from secondary
-> structure already shipped in the CSV, encoded in loop-anchored coordinates, plus
-> hyperparameter tuning.
+> structure already shipped in the CSV — specifically twelve descriptors of hairpin
+> shape — plus hyperparameter tuning.
 
 ---
 
@@ -21,7 +21,8 @@ the numbers. Everything regenerates at a fixed seed.
 |---|---|---|---|---|
 | 1 | **Calibrate the label** | Clipping at −20 reproduces the published r = 0.76 replicate ceiling | `data.py` | — |
 | 2 | **Build honest splits** | Six splits; S2's 3-edit separation verified at 0.0% vs 83.1% on S1 | `splits.py` | — |
-| 3 | **Ablation ladder** | Only loop-anchored structure helps; four external rungs are flat or negative | `run_ablation.py` | `ablation_full_lgbm.csv` |
+| 3 | **Ablation ladder** | Only structure helps; four external rungs are flat or negative | `run_ablation.py` | `ablation_full_lgbm.csv` |
+| 3b | **Which structure** | Twelve aggregate shape descriptors, not the positional encoding | `run_feature_families.py` | `feature_families.csv`, `scalar_ablation.csv` |
 | 4 | **RNA language models** | All 13 RNA-FM layers lose to counting 4-mers | `sweep_rnafm_layers.py` | `rnafm_layers.csv` |
 | 5 | **RibonanzaNet** | Neither its hidden states nor its reactivity heads help | `compute_chemical.py` | `ablation_ribonanza.csv`, `ablation_chemical.csv` |
 | 6 | **Thermodynamics as a model term** | Optimal coefficient is 0: the library was designed to fold | `run_thermo_term.py` | `thermo_term.csv` |
@@ -81,11 +82,41 @@ LightGBM, pooled out-of-fold Pearson r, one implementation throughout.
 | S3 edit-shell | 0.3655 | **0.4061** | 0.4173 | 0.3763 | 0.3991 |
 | S5 strict | 0.3684 | **0.3813** | 0.3843 | 0.3722 | 0.3734 |
 
-**Loop-anchored coordinates** are the one idea that paid. These sites are hairpins of
-14–27 nt; indexing from the 5′ end makes a 19-nt and a 25-nt site incomparable, while
-indexing outwards from the hairpin loop gives a base pair the same coordinate in both.
+Gain from L1 over L0: **+0.020 in distribution, +0.029 and +0.041 on the two hardest
+splits.**
 
-Gain: **+0.020 in distribution, +0.029 and +0.041 on the two hardest splits.**
+### Which part of the structure carries it
+
+Feature importance would be misleading here — a one-hot column, a k-mer count and a
+base-pair identity all encode the same nucleotide, and importance divides credit
+between correlated inputs arbitrarily. Each family was removed from the full model in
+turn instead:
+
+| Family removed | n | S1 | S2 | S3 | loss |
+|---|---|---|---|---|---|
+| nothing (full L1) | — | 0.5425 | 0.4701 | 0.4150 | — |
+| loop-anchored stem identity | 96 | 0.5404 | 0.4725 | 0.4240 | 0.002 / −0.002 / −0.009 |
+| loop interior identity | 48 | 0.5374 | 0.4733 | 0.4063 | 0.005 / −0.003 / 0.009 |
+| base-pair identity by depth | 84 | 0.5390 | 0.4715 | 0.4047 | 0.004 / −0.001 / 0.010 |
+| **hairpin geometry scalars** | **12** | **0.5266** | **0.4406** | **0.3737** | **0.016 / 0.030 / 0.041** |
+| all structure (back to L0) | 240 | 0.5232 | 0.4370 | 0.3725 | 0.019 / 0.033 / 0.043 |
+
+**Twelve scalars account for nearly all of it.** Removing them costs 0.016 / 0.030 /
+0.041, against 0.019 / 0.033 / 0.043 for the entire 240-column structural block. The
+228 positional columns cost 0.002 to 0.010, and on two splits removing them helps
+slightly.
+
+No single scalar dominates: the largest individual loss is 0.006 on average (folding
+energy per nucleotide 0.0063, loop cytosine count 0.0058, GC fraction 0.0046,
+base-pair count 0.0039) against 0.029 for all twelve. They are individually redundant
+and collectively decisive — each encodes an overlapping facet of hairpin shape, so the
+others absorb any one loss.
+
+This corrects an earlier reading of our own result. Loop-anchored indexing was
+presented as the central idea; the ablation places the gain in aggregate geometry —
+how tightly the hairpin folds, how many pairs it makes, what sits in the loop. It is
+also the more coherent reading, since it explains why ViennaRNA ensemble terms added
+nothing: folding energy per nucleotide already carried that information.
 
 ## 4. Six external sources, none of which helps
 
