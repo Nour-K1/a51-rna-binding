@@ -85,6 +85,21 @@ def score_predictions(
     return Scores(p, s, a, int(len(pred)), lo, hi, degenerate)
 
 
+def _call_fit(fit_predict, Xtr, ytr, Xte, groups):
+    """Pass the grouping to models that accept one, without breaking those that
+    do not. Only the boosted models carve an inner validation slice and so only
+    they need it."""
+    import inspect
+
+    try:
+        params = inspect.signature(fit_predict).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if "groups" in params:
+        return fit_predict(Xtr, ytr, Xte, groups=groups)
+    return fit_predict(Xtr, ytr, Xte)
+
+
 def run_split(
     fit_predict, X: np.ndarray, df: pd.DataFrame, split: Split,
     pool: bool | None = None, n_boot: int = 1000,
@@ -102,9 +117,12 @@ def run_split(
     y_raw = df["y_raw"].to_numpy()
     binder = df["binder"].to_numpy()
 
+    site = df["site"].to_numpy() if "site" in df.columns else None
+
     per_fold, oof_pred, oof_idx = {}, [], []
     for fname, (tr, te) in zip(split.fold_names, split.folds):
-        pred = np.asarray(fit_predict(X[tr], y[tr], X[te]), dtype=float)
+        groups = site[tr] if site is not None else None
+        pred = np.asarray(_call_fit(fit_predict, X[tr], y[tr], X[te], groups), dtype=float)
         oof_pred.append(pred)
         oof_idx.append(te)
         if not pool:
@@ -145,3 +163,46 @@ def results_table(rows: list[dict], ceiling: float) -> pd.DataFrame:
                 "degenerate": sc.degenerate,
             })
     return pd.DataFrame(recs)
+
+
+# --- specificity: does the model distinguish the proteins at all? ------------
+def specificity(
+    site: np.ndarray, y_true: np.ndarray, y_pred: np.ndarray, min_proteins: int = 2
+) -> float:
+    """Spearman correlation after removing each RNA's mean response.
+
+    A model that predicts the same value for all three proteins can still score a
+    high overall correlation, because most of the variance in this assay is
+    "is this RNA bindable at all" rather than "which protein binds it". Centring
+    each site's measured and predicted values on that site's own mean removes the
+    shared component and leaves only the protein-specific part.
+
+    Only sites measured against at least `min_proteins` proteins can contribute:
+    a site with one measurement has no within-site contrast to centre on.
+    """
+    df = pd.DataFrame({"site": site, "y": np.asarray(y_true, dtype=float),
+                       "p": np.asarray(y_pred, dtype=float)})
+    counts = df.groupby("site")["y"].transform("size")
+    df = df[counts >= min_proteins]
+    if len(df) < 3:
+        return float("nan")
+    df["yc"] = df["y"] - df.groupby("site")["y"].transform("mean")
+    df["pc"] = df["p"] - df.groupby("site")["p"].transform("mean")
+    return spearman(df["yc"].to_numpy(), df["pc"].to_numpy())
+
+
+def recall_at_k(labels: np.ndarray, scores: np.ndarray, k: int) -> tuple[float, float, int]:
+    """Recall@k, the random-selection baseline, and the number of positives.
+
+    Precision@k is the wrong headline when positives are scarce: with 4 positives
+    among 237 candidates it cannot exceed 4/50 = 0.08 at k = 50, so a perfect
+    ranking still reports a small number. Recall@k has no such ceiling, and
+    recall divided by k/n is exactly the enrichment over random selection.
+    """
+    labels = np.asarray(labels, dtype=int)
+    n_pos = int(labels.sum())
+    if n_pos == 0:
+        return float("nan"), float("nan"), 0
+    k = min(k, len(scores))
+    top = np.argsort(-np.asarray(scores, dtype=float))[:k]
+    return float(labels[top].sum() / n_pos), float(k / len(scores)), n_pos

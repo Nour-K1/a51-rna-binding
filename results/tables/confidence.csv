@@ -1,0 +1,16 @@
+split,indicator,rho_with_abs_error,n
+S1_site,folding energy per nt,0.3088,25063
+S1_site,model disagreement,0.2959,25063
+S1_site,ensemble diversity,0.1515,25063
+S1_site,probability of designed fold,0.11,25063
+S1_site,sequence novelty,-0.0216,25063
+S2_cluster,folding energy per nt,0.3758,5982
+S2_cluster,model disagreement,0.3019,5982
+S2_cluster,ensemble diversity,0.1821,5982
+S2_cluster,probability of designed fold,0.1254,5982
+S2_cluster,sequence novelty,0.0135,5982
+S3_edit_shell,folding energy per nt,0.3449,3643
+S3_edit_shell,model disagreement,0.2233,3643
+S3_edit_shell,ensemble diversity,0.1695,3643
+S3_edit_shell,probability of designed fold,0.1074,3643
+S3_edit_shell,sequence novelty,-0.0073,3643

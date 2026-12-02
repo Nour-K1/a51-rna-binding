@@ -1,0 +1,12 @@
+target,sequence,structure,P_MS2,P_PP7,P_Qb,orthogonality_score,min_edit_to_measured,folding_energy_percentile,seed_disagreement
+MS2,CUUAUAUAGAGUUAUACUUUAAUGAG,(((((.((((((...))))))))))),0.207,0.147,0.201,0.141,9,90.7,0.0216
+PP7,UCAUAUACUCCUUGGGCGGAGGUAUGC,.(((((.((((......))))))))).,0.067,0.339,0.213,0.249,10,43.3,0.0401
+PP7,CUUGUAGGACUAUAUUAGUUCACAGG,(((((.((((((...))))))))))),0.11,0.331,0.261,0.218,8,38.2,0.0833
+PP7,GGCCUUGAGCUAUAUAGGUUCGGGUC,(((((.(((((.....)))))))))),0.117,0.275,0.184,0.198,8,19.4,0.0208
+PP7,UAUAUGCUGCCGGGGCGGUAGAUAUA,(((((.((((((...))))))))))),0.089,0.253,0.201,0.184,10,26.8,0.0536
+PP7,UUUGUAUAUGAUUCAGUUCAAUACGGA,(((((((.(((......)))))))))),0.141,0.286,0.27,0.18,9,88.8,0.0416
+Qb,UGUAUAUGUGGAUACCCUACAGUACA,(((((.(((((.....)))))))))),0.108,0.301,0.485,0.302,8,63.9,0.0164
+Qb,CUAAUCACACCGUAUAGGUGUAUUGG,(((((.(((((.....)))))))))),0.099,0.228,0.414,0.288,9,24.4,0.0721
+Qb,GGGUACUGAGAUUACACUUUCGUAUUC,((((((.((((......)))))))))),0.086,0.111,0.323,0.263,10,88.8,0.0387
+Qb,UAUUACUGAAGCUGCUACUUGGUAAUA,(((((((.(((......)))))))))),0.094,0.109,0.318,0.257,10,90.9,0.0468
+Qb,UACGACCGGAAUAUACCUUUCGUUGUA,((((((.((((......)))))))))),0.088,0.148,0.319,0.248,9,86.3,0.0383

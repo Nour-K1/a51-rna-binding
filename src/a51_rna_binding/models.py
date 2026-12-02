@@ -112,6 +112,38 @@ def mean_fit_predict():
     return f
 
 
+def _inner_split(n: int, groups=None, seed: int = 0):
+    """Validation slice for early stopping, grouped when a grouping is supplied.
+
+    A row-random inner slice leaks RNA sites between the fitting and validation
+    halves, because the same site appears with up to three proteins. That
+    overstates inner validation performance and biases where early stopping
+    fires. Grouping the inner slice the same way the outer split is grouped
+    removes it.
+    """
+    rng = np.random.default_rng(seed)
+    n_val = max(200, int(0.15 * n))
+    if groups is None:
+        perm = rng.permutation(n)
+        return perm[:n_val], perm[n_val:]
+    groups = np.asarray(groups)
+    uniq = rng.permutation(np.unique(groups))
+    val_mask = np.zeros(n, dtype=bool)
+    taken = 0
+    chosen = set()
+    for g in uniq:
+        if taken >= n_val:
+            break
+        chosen.add(g)
+        taken += int((groups == g).sum())
+    val_mask = np.isin(groups, list(chosen))
+    idx = np.arange(n)
+    if val_mask.sum() == 0 or val_mask.all():
+        perm = rng.permutation(n)
+        return perm[:n_val], perm[n_val:]
+    return idx[val_mask], idx[~val_mask]
+
+
 def lgbm_fit_predict(
     n_estimators: int = 600, learning_rate: float = 0.05, num_leaves: int = 31,
     min_child_samples: int = 20, subsample: float = 0.9, colsample_bytree: float = 0.8,
@@ -125,12 +157,8 @@ def lgbm_fit_predict(
     """
     import lightgbm as lgb
 
-    def f(Xtr, ytr, Xte):
-        rng = np.random.default_rng(seed)
-        n = len(Xtr)
-        perm = rng.permutation(n)
-        n_val = max(200, int(0.15 * n))
-        val, sub = perm[:n_val], perm[n_val:]
+    def f(Xtr, ytr, Xte, groups=None):
+        val, sub = _inner_split(len(Xtr), groups, seed)
         m = lgb.LGBMRegressor(
             n_estimators=n_estimators, learning_rate=learning_rate,
             num_leaves=num_leaves, min_child_samples=min_child_samples,
@@ -164,17 +192,13 @@ def lgbm_classifier_fit_predict(
     """
     import lightgbm as lgb
 
-    def f(Xtr, ytr, Xte):
-        rng = np.random.default_rng(seed)
+    def f(Xtr, ytr, Xte, groups=None):
         labels = (np.asarray(ytr) > threshold).astype(int)
         if labels.sum() < 10 or labels.sum() == len(labels):
             return np.full(len(Xte), float(labels.mean()))
-        n = len(Xtr)
-        perm = rng.permutation(n)
-        n_val = max(200, int(0.15 * n))
-        val, sub = perm[:n_val], perm[n_val:]
+        val, sub = _inner_split(len(Xtr), groups, seed)
         if labels[sub].sum() < 5:
-            sub, val = perm, perm[:n_val]
+            val, sub = _inner_split(len(Xtr), None, seed)
         m = lgb.LGBMClassifier(
             n_estimators=n_estimators, learning_rate=learning_rate,
             num_leaves=num_leaves, random_state=seed, n_jobs=n_jobs, verbose=-1,
