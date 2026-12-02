@@ -100,3 +100,120 @@ def greedy_diverse(seqs: list[str], scores: np.ndarray, k: int, min_dist: int = 
         if len(chosen) >= k:
             break
     return chosen
+
+
+# --- motif-seeded generation with model-in-the-loop search ------------------
+def motif_positions(structure: str) -> tuple[list[int], list[int]]:
+    """Split positions into the recognition motif and the randomisable stems.
+
+    Our own attribution and the design families agree on where recognition
+    lives: altering the stem while preserving pairing leaves 36.7% of variants
+    binding, against 7.0% when the loop is altered. So the loop and any bulged
+    position are the motif, and the paired stem positions are free.
+    """
+    from .features import parse_pairs, find_hairpin_loop
+
+    pairs = parse_pairs(structure)
+    ls, le = find_hairpin_loop(structure)
+    motif, free = [], []
+    for p in range(len(structure)):
+        in_loop = ls >= 0 and ls <= p <= le
+        bulged = pairs[p] < 0 and not in_loop
+        (motif if (in_loop or bulged) else free).append(p)
+    return motif, free
+
+
+def seed_from_wildtype(wt_seq: str, wt_struct: str, rng) -> str:
+    """Keep the motif of a wild-type site, randomise its stems with valid pairs."""
+    from .features import parse_pairs
+
+    pairs = parse_pairs(wt_struct)
+    motif, _ = motif_positions(wt_struct)
+    motif_set = set(motif)
+    seq = list(wt_seq)
+    complements = [("A", "U"), ("U", "A"), ("G", "C"), ("C", "G"), ("G", "U"), ("U", "G")]
+    for p in range(len(seq)):
+        q = pairs[p]
+        if p in motif_set or q < 0 or q < p:
+            continue
+        a, b = complements[rng.integers(len(complements))]
+        seq[p], seq[q] = a, b
+    return "".join(seq)
+
+
+def hill_climb(
+    seq: str, target_struct: str, score_fn, rng, steps: int = 120,
+    keep_motif: bool = True, restarts_on_stall: int = 30,
+):
+    """Mutate stem pairs, keep changes that raise the score and keep the fold.
+
+    Blind generation then filtering wastes nearly everything: only 1 of 1500
+    inverse-folded candidates is predicted to prefer MS2. Putting the model in
+    the loop searches the same space directed instead of by rejection. Base pairs
+    are mutated as pairs so the intended structure survives by construction, and
+    the fold is re-checked because a compensatory swap can still refold.
+    """
+    import RNA
+
+    from .features import parse_pairs
+
+    pairs = parse_pairs(target_struct)
+    _, free = motif_positions(target_struct)
+    free_pairs = sorted({(min(p, pairs[p]), max(p, pairs[p]))
+                         for p in free if pairs[p] >= 0})
+    if not free_pairs:
+        return seq, score_fn([seq])[0]
+
+    complements = [("A", "U"), ("U", "A"), ("G", "C"), ("C", "G"), ("G", "U"), ("U", "G")]
+    best = list(seq)
+    best_score = score_fn(["".join(best)])[0]
+    stall = 0
+
+    for _ in range(steps):
+        cand = list(best)
+        n_mut = 1 + int(rng.integers(0, 2))
+        for _ in range(n_mut):
+            i, j = free_pairs[rng.integers(len(free_pairs))]
+            a, b = complements[rng.integers(len(complements))]
+            cand[i], cand[j] = a, b
+        cs = "".join(cand)
+        if RNA.fold(cs)[0] != target_struct:
+            stall += 1
+        else:
+            sc = score_fn([cs])[0]
+            if sc > best_score:
+                best, best_score, stall = cand, sc, 0
+            else:
+                stall += 1
+        if stall >= restarts_on_stall:
+            break
+    return "".join(best), best_score
+
+
+def motif_inverse_fold(
+    wt_seq: str, wt_struct: str, rng, tries: int = 12,
+) -> str | None:
+    """Randomise the stems, then repair the fold while holding the motif fixed.
+
+    Replacing stem pairs with other valid pairs keeps the structure *possible*
+    but not necessarily the minimum-free-energy one -- ViennaRNA often finds a
+    different fold for the new sequence. So each seed is passed through inverse
+    folding to repair it, the motif is then restored (inverse folding is free to
+    change it), and the fold is re-checked. Returns None if no attempt yields a
+    sequence that both folds correctly and keeps the motif.
+    """
+    import RNA
+
+    motif, _ = motif_positions(wt_struct)
+    motif_chars = {p: wt_seq[p] for p in motif}
+
+    for _ in range(tries):
+        seed = seed_from_wildtype(wt_seq, wt_struct, rng)
+        repaired, _ = RNA.inverse_fold(seed, wt_struct)
+        cand = list(repaired.upper().replace("T", "U"))
+        for p, ch in motif_chars.items():
+            cand[p] = ch
+        cs = "".join(cand)
+        if RNA.fold(cs)[0] == wt_struct:
+            return cs
+    return None
