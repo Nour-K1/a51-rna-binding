@@ -7,7 +7,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import (
-    BaseDocTemplate, Frame, PageTemplate, Paragraph, Spacer, Table, TableStyle,
+    BaseDocTemplate, CondPageBreak, Frame, PageTemplate, Paragraph, Spacer,
+    Table, TableStyle,
 )
 
 OUT = Path("/Users/nourkanaan/Downloads/a51-rna-binding/A51_Benchmark_Report.pdf")
@@ -263,6 +264,7 @@ def build():
     s.append(table(rows, [20, 7, 48, 25]))
 
     # --- 5 ablation
+    s.append(CondPageBreak(60 * mm))
     s.append(Paragraph("5. Ablation results", H2))
     s.append(Paragraph(
         "LightGBM, default configuration, pooled out-of-fold predictions, Pearson r on the clipped "
@@ -353,6 +355,7 @@ def build():
         "ensemble rather than by filtering noise.", BODY))
 
     # --- 8 architectures
+    s.append(CondPageBreak(60 * mm))
     s.append(Paragraph("8. Model architectures", H2))
     rows = [["Model", "S1 site", "S2 cluster", "S3 edit-shell", "Capacity", "Tuned"],
             ["LightGBM + L1", "<b>0.5431</b>", "<b>0.4687</b>", "<b>0.4061</b>", "600 trees", "no"],
@@ -404,91 +407,184 @@ def build():
         "is 0.294 (MS2–PP7), 0.340 (MS2–Qβ) and 0.388 (PP7–Qβ), against 0.757 for replicates of the "
         "same pair; of 6,003 fully crossed sites only 312 bind more than one protein.", BODY))
 
-    # --- 9 specificity
-    s.append(Paragraph("9. Structural basis of the improvement", H2))
+    # --- 9 specificity and what the model learned
+    s.append(CondPageBreak(60 * mm))
+    s.append(Paragraph("9. What the model learned", H2))
     s.append(Paragraph(
-        "The improvement from L1 was decomposed by perturbation type on the S2 split, separating "
-        "variants whose designed secondary structure is preserved from those whose structure is "
-        "disrupted.", BODY))
+        "The improvement from L1 was decomposed by perturbation type on the S2 split, "
+        "separating variants whose designed secondary structure is preserved from those "
+        "whose structure is disrupted.", BODY))
     rows = [["Perturbation", "n", "L0", "L1", "gain"],
             ["structure disrupted", "1,207", "0.422", "0.511", "<b>+0.089</b>"],
             ["structure preserved", "4,775", "0.417", "0.460", "+0.043"]]
     s.append(table(rows, [34, 12, 14, 14, 16], align_right=(1, 2, 3, 4)))
     s.append(Spacer(1, 4))
     s.append(Paragraph(
-        "The gain is approximately twice as large where the fold varies. The ratio is model-dependent: "
-        "2.1:1 for HistGradientBoosting, 2.0:1 for LightGBM, 17:1 for ridge regression.", BODY))
+        "Fold features help about twice as much where the fold varies. The ratio is "
+        "model-dependent: 2.1:1 for HistGradientBoosting, 2.0:1 for LightGBM and 17:1 "
+        "for ridge. The effect also reproduces on the convolutional network (+0.068 on "
+        "the edit-shell split), an architecture sharing no inductive bias with trees.", BODY))
     s.append(Paragraph(
-        "The underlying biology is present in the measurements. Among variants tested against the "
-        "protein they were designed from, 36.7% are strong binders when the stem is altered but "
-        "pairing is preserved, against 7.0% when the loop is altered and the structure is not "
-        "preserved.", BODY))
-    s.append(Paragraph(
-        "In-silico mutagenesis over 1,200 sites, with the fold held fixed, gives mean absolute change "
-        "in predicted rscore of 1.211 in the loop against 0.895 in the stem for MS2 (ratio 1.35), "
-        "1.155 against 0.890 for PP7 (1.30) and 1.358 against 1.139 for Qβ (1.19). Sensitivity decays "
-        "with distance from the loop. Qβ shows a distinct maximum at loop offset −8.", BODY))
+        "The data carry the stated biology independently: 36.7% of variants bind when "
+        "the stem is altered but pairing is preserved, against 7.0% when the loop is "
+        "altered. In-silico mutagenesis over 1,200 sites, with the fold held fixed, "
+        "recovers it without being told: loop/stem sensitivity ratio 1.35 (MS2), 1.30 "
+        "(PP7), 1.19 (Q\u03b2), decaying with distance from the loop, with Q\u03b2 showing its "
+        "own maximum at loop offset \u22128.", BODY))
 
-    # --- 10 design
-    s.append(Paragraph("10. Design application", H2))
+    s.append(Paragraph("9.1 Specificity", H3))
     s.append(Paragraph(
-        "Orthogonality calls were validated on held-out sites before any sequence was proposed. On S2 "
-        "fold 0, a site counts as orthogonal when its measured rscore exceeds 3.5 on the target and "
-        "falls below 1.0 on both other proteins. Two scoring functions were compared: the margin "
-        "between predicted rscores, and the product of predicted binding probabilities.", BODY))
-    rows = [["Target", "base rate", "margin, precision@50", "probability product, precision@50", "enrichment"],
-            ["MS2", "0.017", "0.060", "<b>0.080</b>", "4.7×"],
-            ["PP7", "0.051", "0.120", "<b>0.140</b>", "2.7×"],
-            ["Qβ", "0.101", "0.140", "<b>0.160</b>", "1.6×"]]
-    s.append(table(rows, [12, 16, 24, 32, 16], align_right=(1, 2, 3, 4)))
+        "Overall correlation is dominated by a shared component \u2014 whether an RNA binds "
+        "anything at all. Removing each RNA's mean response before correlating leaves "
+        "only the protein-specific part. A model predicting one value for all three "
+        "proteins scores zero by construction, which the pooled ridge confirms.", BODY))
+    rows = [["Model (S1 site)", "overall r", "specificity", "binder AP"],
+            ["ridge, protein offset only", "0.4371", "0.0102", "0.1322"],
+            ["LightGBM + L0", "0.5227", "0.2641", "0.2117"],
+            ["LightGBM + L1", "0.5431", "0.2807", "0.2166"],
+            ["LightGBM + L1, tuned", "<b>0.5480</b>", "<b>0.2826</b>", "0.2171"],
+            ["LightGBM + L1, per protein", "0.5413", "0.2725", "0.2405"],
+            ["binder classifier", "\u2014", "0.2031", "<b>0.2973</b>"]]
+    s.append(table(rows, [34, 22, 22, 22], align_right=(1, 2, 3)))
     s.append(Spacer(1, 4))
     s.append(Paragraph(
-        "Fifteen candidate sites were proposed, five per protein, generated by ViennaRNA inverse "
-        "folding and retained only where the minimum-free-energy fold matches the intended structure, "
-        "at least 6 edits from any measured site and at least 8 edits from each other.", BODY))
+        "A specificity of 0.281 establishes that the 0.54 overall correlation is not "
+        "merely shared bindability. The classifier's overall r is omitted: it outputs a "
+        "probability, and correlating that against rscore would be meaningless.", BODY))
+
+    s.append(Paragraph("9.2 Multilayer perceptrons", H3))
     s.append(Paragraph(
-        "<b>Falsifiable prediction.</b> On synthesis of the top 50 candidates per target, at least "
-        "three times the base rate should bind the target and neither off-target for MS2 and PP7. For "
-        "Qβ, no enrichment above chance is predicted.", BODY))
+        "A plain MLP over the same feature vector was tested after independent analysis "
+        "reported MLPs beating trees on specificity. Three seeds, specificity shown:", BODY))
+    rows = [["Split", "MLP 1024-512", "MLP multi-head", "MLP 2048-1024", "boosted trees"],
+            ["S1 site", "0.2345", "0.2556", "0.2297", "<b>0.2893</b>"],
+            ["S2 cluster", "0.2031", "0.2155", "0.1949", "<b>0.2511</b>"],
+            ["S3 edit-shell", "0.1898", "<b>0.1960</b>", "0.1256", "0.1898"]]
+    s.append(table(rows, [24, 19, 19, 19, 19], align_right=(1, 2, 3, 4)))
+    s.append(Spacer(1, 4))
+    s.append(Paragraph(
+        "Trees win on overall correlation everywhere. The multi-head variant \u2014 a shared "
+        "RNA response plus zero-sum protein corrections \u2014 beats the flat MLP "
+        "consistently and overtakes trees on binder ranking on the two out-of-"
+        "distribution splits (+0.005 and +0.013) and on edit-shell specificity. Wider "
+        "networks are worse, which with 9,850 distinct sites is the expected direction. "
+        "The reported MLP advantage therefore reproduces only partially.", BODY))
 
-    s.append(Paragraph("10.1 Index of experiments", H2))
-    rows = [
-        ["Experiment", "Question", "Script"],
-        ["Noise ceiling", "What is the measurable upper bound, and which label transform matches "
-         "the published value?", "data.py (noise_ceiling)"],
-        ["Ablation ladder", "Does each added information source improve prediction?", "run_ablation.py"],
-        ["Ensemble descriptors", "Does partition-function thermodynamics add to the shipped "
-         "structure?", "compute_ensemble.py"],
-        ["Language model embeddings", "Do frozen pretrained RNA representations transfer?",
-         "compute_embeddings.py"],
-        ["Layer sweep", "Is the negative result an artefact of using the final layer?",
-         "sweep_rnafm_layers.py"],
-        ["Chemical reactivity", "Does a predicted experimental observable add information?",
-         "compute_chemical.py"],
-        ["Thermodynamic term", "Does folding probability help as a structural term rather than a "
-         "feature?", "run_thermo_term.py"],
-        ["Cross-protein transfer", "Can an unseen coat protein be predicted, and does a protein "
-         "representation help?", "run_lopo.py"],
-        ["Network guidance", "Does propagating labels along RNA similarity help?",
-         "run_network_guided.py"],
-        ["Convolutional baseline", "How does the published architecture perform on these splits?",
-         "run_cnn.py"],
-        ["Graph network", "Does encoding the fold in the model beat encoding it in features?",
-         "run_gnn.py"],
-        ["Per-protein models", "Do separate models per protein beat one shared model?",
-         "run_per_protein.py"],
-        ["Binder classifier", "Is a classification objective better for binder ranking?",
-         "run_classifier.py"],
-        ["Rank ensemble", "Does combining regressor and classifier rankings help?", "run_ensemble.py"],
-        ["Hyperparameter search", "How much is available from tuning alone?", "tune_gbm.py"],
-        ["In-silico mutagenesis", "Which fold positions drive the prediction?", "run_attribution.py"],
-        ["Orthogonal design", "Can orthogonal sites be proposed and the calls validated?",
-         "run_design2.py"],
-    ]
-    s.append(table(rows, [22, 54, 24]))
+    # --- 10 reliability
+    s.append(CondPageBreak(60 * mm))
+    s.append(Paragraph("10. Where the model can be trusted", H2))
+    s.append(Paragraph(
+        "Rank correlation between each candidate indicator and the absolute error of a "
+        "five-seed averaged prediction.", BODY))
+    rows = [["Indicator", "S1 site", "S2 cluster", "S3 edit-shell"],
+            ["folding energy per nucleotide", "<b>0.309</b>", "<b>0.376</b>", "<b>0.345</b>"],
+            ["model disagreement across seeds", "0.296", "0.302", "0.223"],
+            ["ensemble diversity", "0.152", "0.182", "0.170"],
+            ["probability of the designed fold", "0.110", "0.125", "0.107"],
+            ["sequence novelty", "\u22120.022", "0.014", "\u22120.007"]]
+    s.append(table(rows, [40, 20, 20, 20], align_right=(1, 2, 3)))
+    s.append(Spacer(1, 4))
+    s.append(Paragraph(
+        "Retaining the most confident 30% by folding energy cuts mean absolute error "
+        "from 5.08 to 3.57 on S1, against 5.15 for random selection of the same size. "
+        "Folding stability and model disagreement are the two useful indicators and are "
+        "complementary \u2014 one is a property of the molecule, the other of the model. "
+        "Sequence novelty, the intuitive choice, carries no information.", BODY))
+    s.append(Paragraph(
+        "Filtering to a favourable subset is not the same as predicting reliability. "
+        "These curves show where the model is wrong; they do not deliver a calibrated "
+        "interval, which would require fitting an error model on separate data.", BODY))
 
-    # --- 11 limitations
-    s.append(Paragraph("11. Limitations", H2))
+    s.append(Paragraph("10.1 Calibration of the binder classifier", H3))
+    rows = [["Predicted probability", "n", "mean predicted", "observed rate", "gap"],
+            ["0.0 \u2013 0.1", "2830", "0.067", "0.063", "\u22120.004"],
+            ["0.1 \u2013 0.2", "2318", "0.141", "0.128", "\u22120.013"],
+            ["0.2 \u2013 0.3", "570", "0.238", "0.233", "\u22120.005"],
+            ["0.3 \u2013 0.4", "182", "0.343", "0.297", "\u22120.046"],
+            ["0.4 \u2013 0.5", "58", "0.446", "0.414", "\u22120.032"]]
+    s.append(table(rows, [28, 14, 20, 20, 18], align_right=(1, 2, 3, 4)))
+    s.append(Spacer(1, 4))
+    s.append(Paragraph(
+        "Brier score 0.098, expected calibration error 0.010 against a base rate of "
+        "0.118. The probabilities mean what they say, which is what licenses scoring "
+        "orthogonality as a product of three of them. Bins above 0.5 hold 22 and 2 "
+        "observations and are not interpretable.", BODY))
+
+    # --- 11 design
+    s.append(CondPageBreak(60 * mm))
+    s.append(Paragraph("11. Design", H2))
+    s.append(Paragraph(
+        "Orthogonality calls were validated on held-out sites before any sequence was "
+        "proposed. A site counts as orthogonal when its measured rscore exceeds 3.5 on "
+        "the target and falls below 1.0 on both others. Because the claim concerns "
+        "candidates at a particular distance from known sequence, validation is "
+        "stratified by distance to the nearest measured site, with bootstrap intervals "
+        "on the lift over random selection.", BODY))
+    rows = [["Target", "1\u20132 edits", "3\u20134 edits", "5\u20136 edits"],
+            ["MS2", "2.5\u00d7 [0.0, 10.1]", "<b>3.8\u00d7 [1.3, 6.4]</b>", "0.0\u00d7 [0.0, 0.0]"],
+            ["PP7", "2.2\u00d7 [0.6, 4.0]", "<b>3.9\u00d7 [2.2, 5.5]</b>", "2.5\u00d7 [0.0, 6.0]"],
+            ["Q\u03b2", "2.7\u00d7 [1.4, 4.5]", "0.9\u00d7 [0.3, 1.7]", "1.6\u00d7 [0.0, 3.2]"]]
+    s.append(table(rows, [14, 29, 29, 28], align_right=(1, 2, 3)))
+    s.append(Spacer(1, 4))
+    s.append(Paragraph(
+        "Three cells exclude chance. Candidates are therefore generated inside the "
+        "3\u20134 edit band and for MS2 and PP7 only; Q\u03b2 is unsupported beyond "
+        "near-duplicates and no Q\u03b2 candidates are proposed. Two comparability faults "
+        "were corrected before these numbers were read: lift depends on k, so k is a "
+        "fixed fraction of each band; and novelty must mean distance to all measured "
+        "sites rather than to a fold's training sites, since 45% of held-out sites have "
+        "a closer relative in another test fold.", BODY))
+
+    s.append(Paragraph("11.1 Generation", H3))
+    s.append(Paragraph(
+        "Blind inverse folding optimises structure and ignores sequence, and yielded one "
+        "usable MS2 candidate in 1500. Generation therefore seeds from the recognition "
+        "motif: loop and bulged positions held at wild-type identity, stems randomised "
+        "with other valid pairs, fold repaired by inverse folding and re-checked. This "
+        "also matches the cassette application, which wants sites sharing a recognition "
+        "element and differing elsewhere. Candidates are then refined by hill climbing "
+        "on stem pairs.", BODY))
+
+    s.append(Paragraph("11.2 Two controls on the proposals", H3))
+    rows = [["Control", "MS2", "PP7"],
+            ["searcher score (the model guiding the search)", "0.387", "0.366"],
+            ["<b>independent judge, disjoint training sites</b>", "<b>0.175</b>", "<b>0.261</b>"],
+            ["judge on unoptimised seeds", "0.075", "0.099"],
+            ["transfer over unoptimised seeds", "<b>2.3\u00d7</b>", "<b>2.6\u00d7</b>"]]
+    s.append(table(rows, [48, 26, 26], align_right=(1, 2)))
+    s.append(Spacer(1, 4))
+    s.append(Paragraph(
+        "Hill climbing against a model inflates that model's own score two- to "
+        "threefold, so candidates are also scored by a judge trained on a disjoint half "
+        "of the sites. Both proteins retain a real advantage under it. Separately, three "
+        "independent runs share no sequences: the procedure is reproducible, the "
+        "specific sequences are draws from a pool, and they are presented as examples "
+        "rather than as a ranked selection.", BODY))
+
+    s.append(Paragraph("11.3 Candidates", H3))
+    rows = [["For", "Sequence", "P(MS2)", "P(PP7)", "P(Q\u03b2)", "judge", "edits"],
+            ["MS2", "ACGUGAGAAUUAUCCGCGU", "<b>0.513</b>", "0.090", "0.133", "0.312", "3"],
+            ["MS2", "AUCUGAGUAUUAGCCAGAU", "<b>0.494</b>", "0.079", "0.100", "0.316", "3"],
+            ["MS2", "ACGAGACCAUUAGGUUCGU", "<b>0.494</b>", "0.115", "0.167", "0.159", "3"],
+            ["PP7", "GAGUGAGAAUAUAUGGAUUCCACUC", "0.117", "<b>0.610</b>", "0.325", "0.325", "4"],
+            ["PP7", "CAAGCAUCAUAUAUGGAUGAGCUUG", "0.100", "<b>0.602</b>", "0.322", "0.266", "4"],
+            ["PP7", "CAGUCAUUCUAUAUGGAGAAGACUG", "0.074", "<b>0.595</b>", "0.284", "0.277", "4"]]
+    s.append(table(rows, [8, 37, 12, 12, 12, 11, 8], align_right=(2, 3, 4, 5, 6)))
+    s.append(Spacer(1, 4))
+    s.append(Paragraph(
+        "Six of twelve proposals from one run. Every candidate has its target as the "
+        "most likely protein, which is enforced: an earlier version proposed four of "
+        "fifteen for a protein the model did not rank highest. The full set is in "
+        "results/tables/design_validated.csv.", BODY))
+    s.append(Paragraph(
+        "<b>Falsifiable prediction.</b> On synthesis of the top 50 per target from this "
+        "procedure, at least twice the base rate should bind the target and neither "
+        "off-target, for MS2 and PP7. For Q\u03b2, no enrichment above chance is "
+        "predicted.", BODY))
+
+    # --- 12 limitations
+    s.append(CondPageBreak(60 * mm))
+    s.append(Paragraph("12. Limitations", H2))
     rows = [
         ["Limitation", "Quantification", "Consequence"],
         ["Dynamic range compression", "predicted standard deviation 3.80 against 7.85 measured",
@@ -510,7 +606,8 @@ def build():
     s.append(table(rows, [22, 34, 44]))
 
     # --- 12 repro
-    s.append(Paragraph("12. Reproducibility", H2))
+    s.append(CondPageBreak(60 * mm))
+    s.append(Paragraph("13. Reproducibility", H2))
     s.append(Paragraph(
         "All results regenerate from scripts in the repository at a fixed seed. Thirteen tests assert "
         "the load-bearing properties: that the clipped replicate correlation reproduces 0.757; that no "
