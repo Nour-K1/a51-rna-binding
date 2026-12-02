@@ -112,9 +112,9 @@ def build():
         "already distributed with the dataset, encoded in loop-anchored coordinates, together with "
         "hyperparameter optimisation.", BODY))
     s.append(Paragraph(
-        "<b>Scope.</b> This report covers the benchmark and ablation track. It does not cover the "
-        "MLP, specificity-metric, foldability-confidence or PDB-contact experiments reported "
-        "separately; those use a different evaluation metric and the values are not interchangeable.",
+        "<b>Scope.</b> Every figure here was measured on the splits and label transform "
+        "defined in sections 2 and 3, including the specificity metric (§9.1), the MLP "
+        "comparison (§9.2) and the reliability analysis (§10).",
         SMALL))
 
     # --- 2 label
@@ -361,6 +361,7 @@ def build():
             ["LightGBM + L1", "<b>0.5431</b>", "<b>0.4687</b>", "<b>0.4061</b>", "600 trees", "no"],
             ["CNN + structure channels", "0.4817", "0.4103", "0.3418", "212k parameters", "no"],
             ["CNN, sequence only", "0.4682", "0.3901", "0.2742", "212k parameters", "no"],
+            ["MLP 1024-512, multi-head", "0.5155", "0.4482", "0.3518", "1.2M parameters", "no"],
             ["GNN over base-pair graph", "0.4542", "0.3719", "0.3390", "250k parameters", "no"],
             ["Ridge + L1", "0.4623", "0.3774", "0.3128", "linear", "no"]]
     s.append(table(rows, [28, 13, 13, 15, 18, 9], align_right=(1, 2, 3)))
@@ -380,7 +381,7 @@ def build():
         ["Ridge", "Closed-form solution via eigendecomposition of the Gram matrix; features "
          "standardised; RNA features interacted with the protein one-hot so each protein receives "
          "its own coefficients",
-         "Regularisation strength selected from {1, 10, 10², 10³, 10⁴} on an inner validation slice"],
+         "Regularisation strength chosen from {1, 10, 100, 1000, 10000} on an inner validation slice"],
         ["Gradient boosting", "LightGBM and scikit-learn HistGradientBoosting, compared directly "
          "(within 0.007 of each other; LightGBM ≈ 9× faster). Protein appended as three columns "
          "rather than interacted, since trees construct interactions internally",
@@ -394,6 +395,13 @@ def build():
          "weight matrices for backbone and base-pair edges; node features are base identity, "
          "loop-offset embedding and paired flag; layer normalisation with residual connections",
          "AdamW, one-cycle schedule, up to 70 epochs, early stopping, patience 8"],
+        ["Multilayer perceptron", "Two hidden layers with batch normalisation, GELU and "
+         "dropout 0.3, over the same feature vector the trees receive. The multi-head "
+         "variant runs a shared trunk on RNA features alone, then predicts a common "
+         "response plus three protein-specific corrections constrained to sum to zero, "
+         "which makes the split identifiable",
+         "AdamW, one-cycle schedule, up to 120 epochs, early stopping on a site-grouped "
+         "inner split, three seeds"],
         ["Binder classifier", "LightGBM classifier on the same features, predicting P(rscore > 3.5)",
          "Same early-stopping protocol as the regressor"],
     ]
@@ -437,7 +445,7 @@ def build():
         "Overall correlation is dominated by a shared component \u2014 whether an RNA binds "
         "anything at all. Removing each RNA's mean response before correlating leaves "
         "only the protein-specific part. A model predicting one value for all three "
-        "proteins scores zero by construction, which the pooled ridge confirms.", BODY))
+        "proteins scores zero by construction, which the offset-only ridge confirms.", BODY))
     rows = [["Model (S1 site)", "overall r", "specificity", "binder AP"],
             ["ridge, protein offset only", "0.4371", "0.0102", "0.1322"],
             ["LightGBM + L0", "0.5227", "0.2641", "0.2117"],
