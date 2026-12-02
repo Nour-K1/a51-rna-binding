@@ -1,4 +1,0 @@
-target,n_sites,n_positive,k,random_recall,recall_margin,margin_lo,margin_hi,recall_product,product_lo,product_hi,lift_product
-MS2,1421,22,50,0.0352,0.2273,0.0526,0.3889,0.2273,0.0869,0.4375,6.46
-PP7,1421,65,50,0.0352,0.1538,0.0833,0.2464,0.1385,0.0625,0.2206,3.94
-Qb,1421,116,50,0.0352,0.0431,0.0093,0.0849,0.1121,0.0571,0.1651,3.19
