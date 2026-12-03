@@ -1,5 +1,6 @@
 # Learning RNA–protein interactions beyond a single assay
 
+[![tests](https://github.com/Nour-K1/a51-rna-binding/actions/workflows/tests.yml/badge.svg)](https://github.com/Nour-K1/a51-rna-binding/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/github/license/Nour-K1/a51-rna-binding?color=blue)](LICENSE)
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](requirements.txt)
 [![Data: CC BY 4.0](https://img.shields.io/badge/data-CC%20BY%204.0-lightgrey.svg)](NOTICE)
