@@ -1,5 +1,10 @@
 # Learning RNA–protein interactions beyond a single assay
 
+[![License: MIT](https://img.shields.io/github/license/Nour-K1/a51-rna-binding?color=blue)](LICENSE)
+[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](requirements.txt)
+[![Data: CC BY 4.0](https://img.shields.io/badge/data-CC%20BY%204.0-lightgrey.svg)](NOTICE)
+[![Technical report](https://img.shields.io/badge/report-PDF-b31b1b.svg)](A51_Benchmark_Report.pdf)
+
 A51 Hackathon, 1–2 December 2026. Dataset: Katz et al., *Nat Commun* 12:1576 (2021), CC BY 4.0.
 
 > **The question.** Can function prediction on this assay be improved by bringing in
