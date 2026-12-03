@@ -1,0 +1,46 @@
+# A51 hackathon -- RNA-protein interaction function prediction
+#
+# Pinned to the versions the committed results were produced with, on
+# Python 3.11.9. Install into a fresh environment:
+#
+#     uv venv --python 3.11 && uv pip install -r requirements.txt
+#
+# or, without uv:
+#
+#     python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+#
+# Apple Silicon: LightGBM's wheel links against libomp, and a Homebrew
+# installed under Rosetta supplies an x86_64 build that an arm64 Python
+# cannot load. scripts/fix_lightgbm_openmp.sh copies scikit-learn's bundled
+# arm64 libomp into place; METHODS.md explains the failure mode.
+#
+# Only the direct dependencies are pinned. Transitive versions resolve
+# normally, which keeps the file readable at the cost of not being a true
+# lockfile -- generate one with `uv pip compile requirements.txt` if an exact
+# environment is needed.
+
+# core numerics and data handling
+numpy==2.4.6
+pandas==3.1.2
+scipy==1.17.1
+
+# models: the ridge and gradient-boosting paths
+scikit-learn==1.9.1
+lightgbm==4.7.0
+
+# RNA secondary structure: the partition function and ensemble terms (L2)
+ViennaRNA==2.8.0
+
+# edit distances for the site-grouped splits and the pruning check
+rapidfuzz==3.14.6
+
+# the deep baselines (CNN, GNN, MLP) and the pretrained-embedding rungs
+torch==2.15.0
+multimolecule==0.2.3
+transformers==5.24.1
+
+# the PDF report
+reportlab==5.1.3
+
+# the test suite guarding the load-bearing claims
+pytest==9.2.0

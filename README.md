@@ -286,8 +286,7 @@ result was unchanged.
 ## Reproducing
 
 ```bash
-uv venv && uv pip install numpy pandas scipy scikit-learn lightgbm ViennaRNA \
-    rapidfuzz torch multimolecule reportlab pytest
+uv venv --python 3.11 && uv pip install -r requirements.txt
 ./scripts/fix_lightgbm_openmp.sh          # Apple Silicon only, see METHODS.md
 .venv/bin/python scripts/compute_ensemble.py
 .venv/bin/python scripts/compute_embeddings.py
@@ -303,5 +302,14 @@ uv venv && uv pip install numpy pandas scipy scikit-learn lightgbm ViennaRNA \
 reproduces 0.757; no honest split shares a site; S2's three-edit separation holds; no
 excluded column reaches a feature matrix; greedy clustering does not chain.
 
+Dependencies are pinned in [requirements.txt](requirements.txt) to the versions these
+results were produced with, on Python 3.11.9.
+
 Technical detail is in [METHODS.md](METHODS.md); the formal report is
 [A51_Benchmark_Report.pdf](A51_Benchmark_Report.pdf).
+
+## Licence
+
+Code, documentation and result tables: MIT, see [LICENSE](LICENSE). The dataset in
+`data/` is not ours — it is from Katz et al. (2021) and stays under CC BY 4.0, so reuse
+must keep that attribution.
