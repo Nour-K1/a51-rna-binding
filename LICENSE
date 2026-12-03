@@ -19,18 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party data
-
-The MIT terms above cover the code, documentation and result tables in this
-repository. They do not cover the dataset redistributed in data/, which is the
-work of others and carries its own licence:
-
-  data/interactions.csv, data/RBPs.csv
-  From Katz N. et al., "An in vivo binding assay for RNA-binding proteins
-  based on repression of a reporter gene", Nature Communications 12:1576
-  (2021). Licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
-  Redistributed here under those terms, with attribution; reuse of the data
-  must keep that attribution.

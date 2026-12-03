@@ -310,6 +310,8 @@ Technical detail is in [METHODS.md](METHODS.md); the formal report is
 
 ## Licence
 
-Code, documentation and result tables: MIT, see [LICENSE](LICENSE). The dataset in
-`data/` is not ours — it is from Katz et al. (2021) and stays under CC BY 4.0, so reuse
-must keep that attribution.
+Code, documentation and result tables: MIT, see [LICENSE](LICENSE).
+
+The dataset in `data/` is not ours. It is from Katz et al. (2021) and stays under
+CC BY 4.0, so reuse must keep that attribution — the terms and the full citation are in
+[NOTICE](NOTICE).

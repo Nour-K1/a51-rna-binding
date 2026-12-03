@@ -1,0 +1,29 @@
+Third-party content redistributed in this repository
+====================================================
+
+The MIT licence in LICENSE covers the code, documentation and result tables
+produced here. It does not cover the dataset below, which is the work of others
+and carries its own terms.
+
+Dataset
+-------
+
+  Files:    data/interactions.csv, data/RBPs.csv
+
+  Source:   Katz N., Cohen R., Solomon O., Kaufmann B., Atar O., Yakhini Z.,
+            Goldberg S., Amit R. "An in vivo binding assay for RNA-binding
+            proteins based on repression of a reporter gene."
+            Nature Communications 12:1576 (2021).
+            https://doi.org/10.1038/s41467-021-21815-y
+
+  Licence:  Creative Commons Attribution 4.0 International (CC BY 4.0)
+            https://creativecommons.org/licenses/by/4.0/
+
+  Terms:    Redistributed here under CC BY 4.0, with attribution. Anyone reusing
+            these files, or data derived from them, must keep that attribution.
+            CC BY 4.0 is not MIT: the two cover different parts of this
+            repository and neither replaces the other.
+
+Result tables derived from that dataset (results/tables/) are our own analysis
+and fall under the MIT licence, but they describe the Katz et al. measurements,
+so citing the paper alongside them is the right thing to do.
