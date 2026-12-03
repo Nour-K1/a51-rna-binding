@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from a51_rna_binding.data import load_interactions  # noqa: E402
 from a51_rna_binding import rungs as R  # noqa: E402
 from a51_rna_binding.attribution import mutant_frame, summarise, region_summary  # noqa: E402
+from a51_rna_binding.models import _inner_split  # noqa: E402
 
 
 def main() -> None:
@@ -28,13 +29,20 @@ def main() -> None:
     print("training attribution model on all measured rows")
     X, _ = R.build(df, rung, protein_mode="columns")
 
-    # trained once on everything: this is an interpretation of the fitted model,
-    # not a generalisation estimate, so no split is needed here
-    from sklearn.ensemble import HistGradientBoostingRegressor
-    model = HistGradientBoostingRegressor(
-        max_iter=400, learning_rate=0.06, max_leaf_nodes=31, random_state=0,
-        early_stopping=True, validation_fraction=0.15, n_iter_no_change=30,
-    ).fit(X, df["y"].to_numpy())
+    # Trained once on everything: this is an interpretation of the fitted model,
+    # not a generalisation estimate, so no outer split is needed. The inner
+    # early-stopping slice is still grouped by site, for the same reason as
+    # everywhere else -- a row-random one would put the same site in both halves
+    # -- and so that this is an interpretation of the same model the rest of the
+    # repository reports, rather than a slightly differently grown one.
+    import lightgbm as lgb
+    y_all = df["y"].to_numpy()
+    val, sub = _inner_split(len(X), df["site"].to_numpy(), seed=0)
+    model = lgb.LGBMRegressor(n_estimators=600, learning_rate=0.06, num_leaves=31,
+                              random_state=0, n_jobs=-1, verbose=-1)
+    model.fit(X[sub], y_all[sub], eval_set=[(X[val], y_all[val])],
+              callbacks=[lgb.early_stopping(80, verbose=False),
+                         lgb.log_evaluation(0)])
 
     print("building single-base mutants")
     mut, wt = mutant_frame(df, n_sites=1200)

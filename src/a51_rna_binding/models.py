@@ -90,19 +90,55 @@ def gbm_fit_predict(max_iter: int = 400, learning_rate: float = 0.06,
                     max_leaf_nodes: int = 31, seed: int = 0):
     """sklearn HistGradientBoosting.
 
-    Used instead of LightGBM, whose macOS wheel needs a libomp that is not
-    installed here; the two are equivalent for our purposes.
+    Originally used instead of LightGBM, whose macOS wheel needs a libomp that
+    was not installed at the time. That is fixed (scripts/fix_lightgbm_openmp.sh)
+    and every committed table now comes from LightGBM, so nothing here depends on
+    this path; it is kept only for `run_ablation.py --models gbm`, as a check that
+    a result is not an artefact of one booster.
+
+    Early stopping below is deliberately slow. sklearn will not accept a
+    validation set you supply, so the grouped slice has to be enforced by growing
+    the model in increments, which costs roughly an order of magnitude more than
+    LightGBM's native eval set. Correct and unused beats fast and leaky.
     """
     from sklearn.ensemble import HistGradientBoostingRegressor
 
-    def f(Xtr, ytr, Xte):
-        m = HistGradientBoostingRegressor(
-            max_iter=max_iter, learning_rate=learning_rate,
-            max_leaf_nodes=max_leaf_nodes, random_state=seed,
-            early_stopping=True, validation_fraction=0.15, n_iter_no_change=30,
-        )
-        m.fit(Xtr, ytr)
-        return m.predict(Xte)
+    def f(Xtr, ytr, Xte, groups=None, step: int = 25, n_iter_no_change: int = 50):
+        """Early stopping against a grouped validation slice.
+
+        sklearn's own early stopping carves `validation_fraction` at random from
+        the rows, and will not take a validation set you supply. On this assay
+        that leaks: a site appears with up to three proteins, so a row-random
+        slice puts the same site in both halves and early stopping fires against
+        rows the model has effectively seen.
+
+        So the slice is carved here, grouped like the outer split, and the model
+        is grown in `step`-tree increments with warm_start until the held-out
+        error stops improving. The winning iteration count is then refit from
+        scratch, because warm_start cannot roll trees back.
+        """
+        val, sub = _inner_split(len(Xtr), groups, seed)
+        Xs, ys, Xv, yv = Xtr[sub], ytr[sub], Xtr[val], ytr[val]
+
+        common = dict(learning_rate=learning_rate, max_leaf_nodes=max_leaf_nodes,
+                      random_state=seed, early_stopping=False)
+        m = HistGradientBoostingRegressor(max_iter=step, warm_start=True, **common)
+
+        best_err, best_iter, since = float("inf"), step, 0
+        for it in range(step, max_iter + 1, step):
+            m.set_params(max_iter=it)
+            m.fit(Xs, ys)
+            err = float(np.mean((m.predict(Xv) - yv) ** 2))
+            if err < best_err - 1e-12:
+                best_err, best_iter, since = err, it, 0
+            else:
+                since += step
+                if since >= n_iter_no_change:
+                    break
+
+        final = HistGradientBoostingRegressor(max_iter=best_iter, **common)
+        final.fit(Xs, ys)
+        return final.predict(Xte)
     return f
 
 

@@ -87,12 +87,12 @@ LightGBM, pooled out-of-fold Pearson r, one implementation throughout.
 
 | Split | L0 k-mers | **L1 structure** | L2 ensemble | L3 RNA-FM | L4 reactivity |
 |---|---|---|---|---|---|
-| S1 site | 0.5227 | **0.5431** | 0.5387 | 0.5081 | 0.5195 |
-| S2 cluster | 0.4395 | **0.4687** | 0.4698 | 0.4387 | 0.4532 |
-| S3 edit-shell | 0.3655 | **0.4061** | 0.4173 | 0.3763 | 0.3991 |
-| S5 strict | 0.3684 | **0.3813** | 0.3843 | 0.3722 | 0.3734 |
+| S1 site | 0.5232 | **0.5425** | 0.5358 | 0.5073 | 0.5216 |
+| S2 cluster | 0.4370 | **0.4701** | 0.4728 | 0.4355 | 0.4490 |
+| S3 edit-shell | 0.3725 | **0.4150** | 0.4200 | 0.3820 | 0.4033 |
+| S5 strict | 0.3642 | **0.3821** | 0.3811 | 0.3661 | 0.3750 |
 
-Gain from L1 over L0: **+0.020 in distribution, +0.029 and +0.041 on the two hardest
+Gain from L1 over L0: **+0.019 in distribution, +0.033 and +0.043 on the two hardest
 splits.**
 
 ### Which part of the structure carries it
@@ -137,7 +137,7 @@ nothing: folding energy per nucleotide already carried that information.
 | RibonanzaNet embeddings | 11.4M-parameter chemical-mapping model | 0.333 alone, −0.035 added |
 | RibonanzaNet reactivity | its own DMS and 2A3 prediction heads | −0.024 / −0.016 |
 | Thermodynamics as a model term | label offset by c·log P(fold) | optimal c = 0 everywhere |
-| ESM-2 protein embedding | mean-pooled residue states | PP7 transfer 0.486 → **0.029** |
+| ESM-2 protein embedding | mean-pooled residue states | PP7 transfer 0.479 → **0.000** |
 
 Two of these have clean explanations. `log P(fold)` correlates **0.07** with the label
 because the library was *designed* to fold correctly, so the folding factor is nearly
@@ -150,7 +150,7 @@ values seen in training.
 
 | Model | S1 | S2 | S3 | tuned |
 |---|---|---|---|---|
-| **LightGBM + L1** | **0.5431** | **0.4687** | **0.4061** | no |
+| **LightGBM + L1** | **0.5425** | **0.4701** | **0.4150** | no |
 | CNN + structure | 0.4817 | 0.4103 | 0.3418 | no |
 | CNN sequence only *(the published approach)* | 0.4682 | 0.3901 | 0.2742 | no |
 | GNN over base pairs | 0.4542 | 0.3719 | 0.3390 | no |
@@ -191,13 +191,16 @@ sharing nothing with trees.
 The data carry the stated biology: **36.7%** of variants bind when the stem is altered
 but pairing and GC are preserved, **25.7%** when GC is not preserved, **15.4%** when
 pairing is broken, and **10.4%** when the loop is altered. In-silico
-mutagenesis recovers it without being told — loop/stem sensitivity ratio 1.35 (MS2),
-1.30 (PP7), 1.19 (Qβ), decaying with distance from the loop, with Qβ showing its own
-maximum at offset −8.
+mutagenesis recovers it without being told — loop/stem sensitivity ratio 1.40 (MS2),
+1.26 (PP7), 1.22 (Qβ), decaying with distance from the loop. Outside the loop the
+proteins differ: MS2 peaks at offset −3, while PP7 and Qβ both peak at −8.
 
 **Specificity** (correlation after removing each RNA's mean response) is **0.281** for
-the boosted model, against 0.001 for a ridge with a protein offset only. The overall
-correlation is therefore not merely shared bindability.
+the boosted model against **0.200** for the published CNN on the same three folds
+(`specificity_baseline.csv`), and **0.010** for a ridge given only a per-protein
+offset — which must score zero by construction, since centring removes exactly what
+the one-hot adds, and does. The overall correlation is therefore not merely shared
+bindability.
 
 ## 7. Objective, scope, and where the model can be trusted
 
@@ -205,7 +208,9 @@ The regressor compresses the dynamic range by 52%, which costs it on the questio
 bench scientist asks. A classifier trained on the same features to predict
 P(rscore > 3.5) reaches **AUPRC 0.297** against the regressor's 0.217 on S1, and
 0.236 against 0.159 on S2 (`classifier.csv`). Fitting one model per protein leaves
-correlation unchanged but adds 0.02–0.03 AUPRC (`per_protein.csv`). Explicitly
+correlation unchanged and adds 0.029 AUPRC on S1 and 0.028 on S2, but only 0.006 on
+S3 — the split where a per-protein model has least training data to work with
+(`per_protein.csv`). Explicitly
 pruning the 44 lowest-support feature columns leaves predictions numerically
 identical, because gradient boosting never splits on a zero-gain column
 (`feature_pruning.csv`).
@@ -213,12 +218,12 @@ identical, because gradient boosting never splits on a zero-gain column
 
 | Indicator | S1 | S2 | S3 |
 |---|---|---|---|
-| **folding energy per nt** | **0.309** | **0.376** | **0.345** |
-| model disagreement across seeds | 0.296 | 0.302 | 0.223 |
-| sequence novelty | −0.022 | +0.014 | −0.007 |
+| **folding energy per nt** | **0.309** | **0.382** | **0.352** |
+| model disagreement across seeds | 0.290 | 0.307 | 0.268 |
+| sequence novelty | −0.020 | +0.012 | −0.022 |
 
 Rank correlation with absolute error. Retaining the most confident 30% cuts mean error
-from 5.08 to **3.57**. The binder classifier is well calibrated (Brier 0.098, expected
+from 5.09 to **3.57**. The binder classifier is well calibrated (Brier 0.098, expected
 calibration error 0.010 at a 0.118 base rate).
 
 ## 8. Design

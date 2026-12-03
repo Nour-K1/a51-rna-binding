@@ -1,7 +1,7 @@
 rung,model,split,honest,n,pearson,ci95,spearman,auprc,pct_ceiling,degenerate
-L1_structure,shared,S1_site,True,25063,0.5431,"[0.530, 0.553]",0.4463,0.2166,71.7,False
-L1_structure,per-protein,S1_site,True,25063,0.5382,"[0.527, 0.549]",0.46,0.2425,71.1,False
-L1_structure,shared,S2_cluster,True,5982,0.4687,"[0.441, 0.495]",0.3697,0.1592,61.9,False
-L1_structure,per-protein,S2_cluster,True,5982,0.4702,"[0.441, 0.497]",0.3913,0.1898,62.1,False
-L1_structure,shared,S3_edit_shell,True,3643,0.4061,"[0.372, 0.437]",0.3304,0.2157,53.6,False
-L1_structure,per-protein,S3_edit_shell,True,3643,0.4062,"[0.370, 0.435]",0.3549,0.2365,53.6,False
+L1_structure,shared,S1_site,True,25063,0.5425,"[0.531, 0.553]",0.4488,0.2174,71.6,False
+L1_structure,per-protein,S1_site,True,25063,0.537,"[0.526, 0.548]",0.4568,0.2466,70.9,False
+L1_structure,shared,S2_cluster,True,5982,0.4701,"[0.444, 0.496]",0.3713,0.1571,62.1,False
+L1_structure,per-protein,S2_cluster,True,5982,0.4787,"[0.451, 0.506]",0.4,0.1846,63.2,False
+L1_structure,shared,S3_edit_shell,True,3643,0.415,"[0.380, 0.447]",0.3448,0.2093,54.8,False
+L1_structure,per-protein,S3_edit_shell,True,3643,0.3888,"[0.354, 0.417]",0.3452,0.2153,51.3,False

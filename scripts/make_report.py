@@ -274,14 +274,14 @@ def build():
         "label. One implementation throughout, so rows are directly comparable.", BODY))
     rows = [
         ["Split", "L0", "L1", "L1b", "L2", "L3", "L4"],
-        ["S0 row-random", "0.5514", "<b>0.5664</b>", "0.5671", "0.5648", "0.5399", "0.5483"],
-        ["S1 site", "0.5227", "<b>0.5431</b>", "0.5436", "0.5387", "0.5081", "0.5195"],
-        ["S2 cluster", "0.4395", "<b>0.4687</b>", "0.4727", "0.4698", "0.4387", "0.4532"],
-        ["S3 edit-shell", "0.3655", "<b>0.4061</b>", "0.3984", "0.4173", "0.3763", "0.3991"],
-        ["S4 LOPO → MS2", "0.3963", "0.4073", "0.4059", "0.4028", "0.3997", "0.3963"],
-        ["S4 LOPO → PP7", "0.4796", "0.4892", "0.4846", "0.4864", "0.4882", "0.4839"],
-        ["S4 LOPO → Qβ", "0.4996", "0.5076", "0.5109", "0.5043", "0.5002", "0.5047"],
-        ["S5 LOPO-strict", "0.3684", "0.3813", "0.3834", "0.3843", "0.3722", "0.3734"],
+        ["S0 row-random", "0.5516", "<b>0.5647</b>", "0.5644", "0.5627", "0.5356", "0.5476"],
+        ["S1 site", "0.5232", "<b>0.5425</b>", "0.5398", "0.5358", "0.5073", "0.5216"],
+        ["S2 cluster", "0.4370", "<b>0.4701</b>", "0.4750", "0.4728", "0.4355", "0.4490"],
+        ["S3 edit-shell", "0.3725", "<b>0.4150</b>", "0.4043", "0.4200", "0.3820", "0.4033"],
+        ["S4 LOPO → MS2", "0.3972", "0.4070", "0.4020", "0.4021", "0.3946", "0.4032"],
+        ["S4 LOPO → PP7", "0.4844", "0.4873", "0.4924", "0.4938", "0.4908", "0.4809"],
+        ["S4 LOPO → Qβ", "0.4918", "0.5030", "0.4975", "0.5048", "0.4935", "0.4914"],
+        ["S5 LOPO-strict", "0.3642", "0.3821", "0.3842", "0.3811", "0.3661", "0.3750"],
     ]
     s.append(table(rows, [26, 12, 13, 12, 12, 12, 13], align_right=(1, 2, 3, 4, 5, 6)))
     s.append(Spacer(1, 6))
@@ -315,9 +315,9 @@ def build():
         ["Folding term in the model", "label offset by c·log P(fold), coefficient fitted on training "
          "folds", "optimal c = 0 on every split"],
         ["ESM-2 protein embedding", "mean-pooled residue states, reduced to 2 components",
-         "LOPO → PP7 falls from 0.486 to 0.029"],
+         "LOPO → PP7 falls from 0.479 to 0.000"],
         ["Network propagation", "label propagation along RNA–RNA similarity, training labels only",
-         "AUPRC +0.013 on S1, −0.012 on S2"],
+         "AUPRC +0.003 on S1, −0.020 on S2"],
     ]
     s.append(table(rows, [20, 42, 38]))
     s.append(Spacer(1, 5))
@@ -361,7 +361,7 @@ def build():
     s.append(CondPageBreak(60 * mm))
     s.append(Paragraph("8. Model architectures", H2))
     rows = [["Model", "S1 site", "S2 cluster", "S3 edit-shell", "Capacity", "Tuned"],
-            ["LightGBM + L1", "<b>0.5431</b>", "<b>0.4687</b>", "<b>0.4061</b>", "600 trees", "no"],
+            ["LightGBM + L1", "<b>0.5425</b>", "<b>0.4701</b>", "<b>0.4150</b>", "600 trees", "no"],
             ["CNN + structure channels", "0.4817", "0.4103", "0.3418", "212k parameters", "no"],
             ["CNN, sequence only", "0.4682", "0.3901", "0.2742", "212k parameters", "no"],
             ["MLP 1024-512, multi-head", "0.5155", "0.4482", "0.3518", "1.2M parameters", "no"],
@@ -447,9 +447,10 @@ def build():
         "the stem is altered but pairing and GC are preserved, 25.7% when GC is not "
         "preserved, 15.4% when pairing is broken and 10.4% when the loop is "
         "altered. In-silico mutagenesis over 1,200 sites, with the fold held fixed, "
-        "recovers it without being told: loop/stem sensitivity ratio 1.35 (MS2), 1.30 "
-        "(PP7), 1.19 (Q\u03b2), decaying with distance from the loop, with Q\u03b2 showing its "
-        "own maximum at loop offset \u22128.", BODY))
+        "recovers it without being told: loop/stem sensitivity ratio 1.40 (MS2), 1.26 "
+        "(PP7), 1.22 (Q\u03b2), decaying with distance from the loop. Outside the loop the "
+        "three proteins differ, as the original work reports: MS2 peaks at loop offset "
+        "\u22123, while PP7 and Q\u03b2 both peak at \u22128.", BODY))
 
     s.append(Paragraph("9.3 Which structural features carry the gain", H3))
     s.append(Paragraph(
@@ -500,9 +501,9 @@ def build():
         "proteins scores zero by construction, which the offset-only ridge confirms.", BODY))
     rows = [["Model (S1 site)", "overall r", "specificity", "binder AP"],
             ["ridge, protein offset only", "0.4371", "0.0102", "0.1322"],
-            ["LightGBM + L0", "0.5227", "0.2641", "0.2117"],
-            ["LightGBM + L1", "0.5431", "0.2807", "0.2166"],
-            ["LightGBM + L1, tuned", "<b>0.5480</b>", "<b>0.2826</b>", "0.2171"],
+            ["LightGBM + L0", "0.5232", "0.2655", "0.2072"],
+            ["LightGBM + L1", "0.5425", "0.2826", "0.2174"],
+            ["LightGBM + L1, tuned", "<b>0.5470</b>", "<b>0.2893</b>", "0.2147"],
             ["LightGBM + L1, per protein", "0.5413", "0.2725", "0.2405"],
             ["binder classifier", "\u2014", "0.2031", "<b>0.2973</b>"]]
     s.append(table(rows, [34, 22, 22, 22], align_right=(1, 2, 3)))
@@ -537,16 +538,16 @@ def build():
         "Rank correlation between each candidate indicator and the absolute error of a "
         "five-seed averaged prediction.", BODY))
     rows = [["Indicator", "S1 site", "S2 cluster", "S3 edit-shell"],
-            ["folding energy per nucleotide", "<b>0.309</b>", "<b>0.376</b>", "<b>0.345</b>"],
-            ["model disagreement across seeds", "0.296", "0.302", "0.223"],
-            ["ensemble diversity", "0.152", "0.182", "0.170"],
-            ["probability of the designed fold", "0.110", "0.125", "0.107"],
-            ["sequence novelty", "\u22120.022", "0.014", "\u22120.007"]]
+            ["folding energy per nucleotide", "<b>0.309</b>", "<b>0.382</b>", "<b>0.352</b>"],
+            ["model disagreement across seeds", "0.290", "0.307", "0.268"],
+            ["ensemble diversity", "0.148", "0.185", "0.180"],
+            ["probability of the designed fold", "0.107", "0.127", "0.117"],
+            ["sequence novelty", "\u22120.020", "0.012", "\u22120.022"]]
     s.append(table(rows, [40, 20, 20, 20], align_right=(1, 2, 3)))
     s.append(Spacer(1, 4))
     s.append(Paragraph(
         "Retaining the most confident 30% by folding energy cuts mean absolute error "
-        "from 5.08 to 3.57 on S1, against 5.15 for random selection of the same size. "
+        "from 5.09 to 3.57 on S1, against 5.14 for random selection of the same size. "
         "Folding stability and model disagreement are the two useful indicators and are "
         "complementary \u2014 one is a property of the molecule, the other of the model. "
         "Sequence novelty, the intuitive choice, carries no information.", BODY))

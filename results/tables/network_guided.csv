@@ -1,13 +1,13 @@
 rung,model,split,honest,n,pearson,ci95,spearman,auprc,pct_ceiling,degenerate
-base,gbm,S0_row_random,False,15111,0.5623,"[0.548, 0.576]",0.4502,0.2062,74.3,False
-base+propagation,gbm,S0_row_random,False,15111,0.5502,"[0.536, 0.565]",0.4477,0.2216,72.7,False
-base,gbm,S1_site,True,15040,0.5288,"[0.515, 0.543]",0.4373,0.2228,69.8,False
-base+propagation,gbm,S1_site,True,15040,0.5204,"[0.507, 0.536]",0.4386,0.236,68.7,False
-base,gbm,S2_cluster,True,3338,0.4571,"[0.425, 0.494]",0.3728,0.1681,60.4,False
-base+propagation,gbm,S2_cluster,True,3338,0.4166,"[0.385, 0.455]",0.3416,0.156,55.0,False
-esm descriptor,gbm,S4_lopo ->MS2,True,8526,0.3008,"[nan, nan]",0.2721,0.0767,39.7,False
-esm descriptor,gbm,S4_lopo ->PP7,True,8542,0.0285,"[nan, nan]",0.0508,0.0833,3.8,False
-esm descriptor,gbm,S4_lopo ->Qb,True,7995,0.0991,"[nan, nan]",0.0789,0.1907,13.1,False
-no protein,gbm,S4_lopo ->MS2,True,8526,0.4051,"[nan, nan]",0.3378,0.0813,53.5,False
-no protein,gbm,S4_lopo ->PP7,True,8542,0.4857,"[nan, nan]",0.3725,0.1377,64.1,False
-no protein,gbm,S4_lopo ->Qb,True,7995,0.4902,"[nan, nan]",0.3644,0.2103,64.7,False
+base,lgbm,S0_row_random,False,15111,0.5615,"[0.547, 0.575]",0.4514,0.2049,74.2,False
+base+propagation,lgbm,S0_row_random,False,15111,0.5449,"[0.531, 0.559]",0.4451,0.2166,72.0,False
+base,lgbm,S1_site,True,15040,0.5367,"[0.524, 0.551]",0.4443,0.2222,70.9,False
+base+propagation,lgbm,S1_site,True,15040,0.5238,"[0.511, 0.539]",0.4368,0.2253,69.2,False
+base,lgbm,S2_cluster,True,3338,0.4561,"[0.420, 0.493]",0.361,0.165,60.2,False
+base+propagation,lgbm,S2_cluster,True,3338,0.4338,"[0.400, 0.469]",0.348,0.1449,57.3,False
+esm descriptor,lgbm,S4_lopo ->MS2,True,8526,0.3034,"[nan, nan]",0.2645,0.0848,40.1,False
+esm descriptor,lgbm,S4_lopo ->PP7,True,8542,0.0,"[nan, nan]",-0.0122,0.1124,0.0,False
+esm descriptor,lgbm,S4_lopo ->Qb,True,7995,0.086,"[nan, nan]",0.0782,0.1878,11.4,False
+no protein,lgbm,S4_lopo ->MS2,True,8526,0.4003,"[nan, nan]",0.3337,0.0806,52.9,False
+no protein,lgbm,S4_lopo ->PP7,True,8542,0.4794,"[nan, nan]",0.373,0.1412,63.3,False
+no protein,lgbm,S4_lopo ->Qb,True,7995,0.4943,"[nan, nan]",0.3696,0.2106,65.3,False

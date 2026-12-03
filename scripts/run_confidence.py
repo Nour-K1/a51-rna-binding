@@ -35,18 +35,21 @@ from a51_rna_binding.data import load_interactions, load_proteins  # noqa: E402
 from a51_rna_binding.splits import all_splits, site_distance_matrix  # noqa: E402
 from a51_rna_binding import rungs as R  # noqa: E402
 from a51_rna_binding.evaluate import spearman, pearson, specificity  # noqa: E402
+from a51_rna_binding.models import _inner_split  # noqa: E402
 
 TUNED = json.loads((ROOT / "results/tables/gbm_hparams.json").read_text())["best"]
 SEEDS = (0, 1, 2, 3, 4)
 
 
-def fit_seeds(Xtr, ytr, Xte):
-    """Predictions from several seeds; their spread is the disagreement signal."""
+def fit_seeds(Xtr, ytr, Xte, groups=None):
+    """Predictions from several seeds; their spread is the disagreement signal.
+
+    The early-stopping slice is grouped like the outer split. A row-random one
+    puts the same RNA site in both halves, because a site appears with up to
+    three proteins.
+    """
     import lightgbm as lgb
-    rng = np.random.default_rng(0)
-    perm = rng.permutation(len(Xtr))
-    nv = max(200, int(0.15 * len(Xtr)))
-    val, sub = perm[:nv], perm[nv:]
+    val, sub = _inner_split(len(Xtr), groups, seed=0)
     out = []
     for s in SEEDS:
         m = lgb.LGBMRegressor(random_state=s, n_jobs=-1, verbose=-1,
@@ -88,7 +91,7 @@ def main() -> None:
         split = splits[sname]
         preds, idxs, novelty = [], [], []
         for tr, te in split.folds:
-            P = fit_seeds(X[tr], y[tr], X[te])
+            P = fit_seeds(X[tr], y[tr], X[te], groups=site[tr])
             preds.append(P)
             idxs.append(te)
             tr_sites = np.unique(site_code[tr])

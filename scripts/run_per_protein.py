@@ -48,6 +48,7 @@ def main() -> None:
     y = df["y"].to_numpy()
     y_raw, binder = df["y_raw"].to_numpy(), df["binder"].to_numpy()
     rbp = df["rbp"].to_numpy()
+    site = df["site"].to_numpy()
     splits = all_splits(df)
 
     print(f"rung={args.rung}  features={X.shape[1]}  ceiling={ceil:.3f}\n")
@@ -60,7 +61,10 @@ def main() -> None:
             oof_p, oof_i = [], []
             for tr, te in split.folds:
                 if label == "shared":
-                    oof_p.append(lgbm_fit_predict()(X[tr], y[tr], X[te]))
+                    # grouped early-stopping slice: a row-random one leaks sites
+                    # between the fitting and validation halves
+                    oof_p.append(lgbm_fit_predict()(X[tr], y[tr], X[te],
+                                                    groups=site[tr]))
                     oof_i.append(te)
                 else:
                     pred = np.zeros(len(te))
@@ -72,7 +76,11 @@ def main() -> None:
                         if len(tr_p) < 50:
                             pred[te_mask] = y[tr].mean()
                             continue
-                        pred[te_mask] = lgbm_fit_predict()(X[tr_p], y[tr_p], X[te][te_mask])
+                        # a no-op within one protein, where each site appears
+                        # once, but passed so every call site is consistent
+                        pred[te_mask] = lgbm_fit_predict()(X[tr_p], y[tr_p],
+                                                           X[te][te_mask],
+                                                           groups=site[tr_p])
                     oof_p.append(pred)
                     oof_i.append(te)
             idx, pred = np.concatenate(oof_i), np.concatenate(oof_p)

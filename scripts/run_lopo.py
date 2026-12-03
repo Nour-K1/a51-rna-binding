@@ -20,7 +20,7 @@ from a51_rna_binding.data import load_interactions, load_proteins, noise_ceiling
 from a51_rna_binding.splits import split_lopo, split_lopo_strict  # noqa: E402
 from a51_rna_binding import rungs as R  # noqa: E402
 from a51_rna_binding.features import protein_descriptors  # noqa: E402
-from a51_rna_binding.models import gbm_fit_predict  # noqa: E402
+from a51_rna_binding.models import lgbm_fit_predict  # noqa: E402
 from a51_rna_binding.evaluate import run_split, results_table  # noqa: E402
 
 
@@ -48,8 +48,10 @@ def main() -> None:
         X, _ = R.build(df, rung, extra, **kw)
         print(f"protein representation = {label:11s} ({X.shape[1]} features)")
         for split in splits:
-            res = run_split(gbm_fit_predict(), X, df, split, n_boot=300)
-            res["rung"], res["model"] = rung, f"gbm/{label}"
+            # run_split passes the site grouping, so early stopping is
+            # validated on sites held out from the fitting half
+            res = run_split(lgbm_fit_predict(), X, df, split, n_boot=300)
+            res["rung"], res["model"] = rung, f"lgbm/{label}"
             rows.append(res)
             for fn, sc in res["per_fold"].items():
                 flag = "  DEGENERATE (constant prediction)" if sc.degenerate else ""

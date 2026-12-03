@@ -26,7 +26,8 @@ from a51_rna_binding.data import load_interactions, load_proteins, PROTEINS  # n
 from a51_rna_binding.splits import all_splits  # noqa: E402
 from a51_rna_binding import rungs as R  # noqa: E402
 from a51_rna_binding.models import (  # noqa: E402
-    lgbm_fit_predict, lgbm_classifier_fit_predict, ridge_cv_fit_predict,
+    _inner_split, lgbm_fit_predict, lgbm_classifier_fit_predict,
+    ridge_cv_fit_predict,
 )
 from a51_rna_binding.evaluate import specificity, pearson, spearman, auprc  # noqa: E402
 
@@ -36,11 +37,12 @@ TUNED = json.loads((ROOT / "results/tables/gbm_hparams.json").read_text())["best
 def tuned_predict(seed: int = 0):
     import lightgbm as lgb
 
-    def f(Xtr, ytr, Xte):
-        rng = np.random.default_rng(0)
-        perm = rng.permutation(len(Xtr))
-        nv = max(200, int(0.15 * len(Xtr)))
-        val, sub = perm[:nv], perm[nv:]
+    def f(Xtr, ytr, Xte, groups=None):
+        # Grouped like the outer split. A row-random inner slice puts the same
+        # RNA site in both the fitting and the early-stopping halves, because a
+        # site appears with up to three proteins, which overstates inner
+        # validation and biases where early stopping fires.
+        val, sub = _inner_split(len(Xtr), groups, seed)
         m = lgb.LGBMRegressor(random_state=seed, n_jobs=-1, verbose=-1,
                               subsample_freq=1, **TUNED)
         m.fit(Xtr[sub], ytr[sub], eval_set=[(Xtr[val], ytr[val])],
@@ -49,7 +51,7 @@ def tuned_predict(seed: int = 0):
     return f
 
 
-def per_protein_predict(rbp: np.ndarray, fit=None):
+def per_protein_predict(rbp: np.ndarray, site: np.ndarray | None = None, fit=None):
     fit = fit or tuned_predict()
 
     def f_factory(tr_idx, te_idx, X, y):
@@ -62,7 +64,10 @@ def per_protein_predict(rbp: np.ndarray, fit=None):
             if len(tr_p) < 50:
                 pred[mask] = y[tr_idx].mean()
                 continue
-            pred[mask] = fit(X[tr_p], y[tr_p], X[te_idx][mask])
+            # within one protein each site appears once, so the grouping is a
+            # no-op here; passed anyway so every call site is consistent
+            g = site[tr_p] if site is not None else None
+            pred[mask] = fit(X[tr_p], y[tr_p], X[te_idx][mask], groups=g)
         return pred
     return f_factory
 
@@ -106,13 +111,14 @@ def main() -> None:
                 if kind == "ridge":
                     p = ridge_cv_fit_predict()(X[tr], y[tr], X[te])
                 elif kind == "lgbm":
-                    p = lgbm_fit_predict()(X[tr], y[tr], X[te])
+                    p = lgbm_fit_predict()(X[tr], y[tr], X[te], groups=site[tr])
                 elif kind == "tuned":
-                    p = tuned_predict()(X[tr], y[tr], X[te])
+                    p = tuned_predict()(X[tr], y[tr], X[te], groups=site[tr])
                 elif kind == "per-protein":
-                    p = per_protein_predict(rbp)(tr, te, X, y)
+                    p = per_protein_predict(rbp, site)(tr, te, X, y)
                 else:
-                    p = lgbm_classifier_fit_predict()(X[tr], y_raw[tr], X[te])
+                    p = lgbm_classifier_fit_predict()(X[tr], y_raw[tr], X[te],
+                                                      groups=site[tr])
                 oof_p.append(p)
                 oof_i.append(te)
             idx, pred = np.concatenate(oof_i), np.concatenate(oof_p)

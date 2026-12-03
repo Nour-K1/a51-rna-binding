@@ -24,7 +24,7 @@ from a51_rna_binding.splits import all_splits, site_distance_matrix  # noqa: E40
 from a51_rna_binding import rungs as R  # noqa: E402
 from a51_rna_binding.network_guided import propagation_features  # noqa: E402
 from a51_rna_binding.protein_embed import protein_matrix  # noqa: E402
-from a51_rna_binding.models import gbm_fit_predict  # noqa: E402
+from a51_rna_binding.models import lgbm_fit_predict  # noqa: E402
 from a51_rna_binding.evaluate import score_predictions, results_table  # noqa: E402
 
 
@@ -70,13 +70,13 @@ def main() -> None:
                 else:
                     prop, _ = propagation_features(site_code, rbp, y, tr, dist)
                     X = np.hstack([X_base, prop])
-                pred = gbm_fit_predict()(X[tr], y[tr], X[te])
+                pred = lgbm_fit_predict()(X[tr], y[tr], X[te], groups=site_code[tr])
                 oof_p.append(pred)
                 oof_i.append(te)
             idx, pred = np.concatenate(oof_i), np.concatenate(oof_p)
             sc = score_predictions(y[idx], y_raw[idx], binder[idx], pred, n_boot=300)
             rows.append({"split": sname, "honest": split.honest, "pooled": sc,
-                         "per_fold": {}, "rung": label, "model": "gbm"})
+                         "per_fold": {}, "rung": label, "model": "lgbm"})
             print(f"  {label:18s} r={sc.pearson:.4f} "
                   f"({100*sc.frac_ceiling(ceil.pearson):.0f}% of ceiling) "
                   f"auprc={sc.auprc:.3f}", flush=True)
@@ -89,10 +89,10 @@ def main() -> None:
                       ("no protein", dict(protein_mode="none"))):
         X, _ = R.build(df, "L2b_full", extra, **kw)
         for fname, (tr, te) in zip(lopo.fold_names, lopo.folds):
-            pred = gbm_fit_predict()(X[tr], y[tr], X[te])
+            pred = lgbm_fit_predict()(X[tr], y[tr], X[te], groups=site_code[tr])
             sc = score_predictions(y[te], y_raw[te], binder[te], pred, n_boot=0)
             rows.append({"split": f"S4_lopo {fname}", "honest": True, "pooled": sc,
-                         "per_fold": {}, "rung": label, "model": "gbm"})
+                         "per_fold": {}, "rung": label, "model": "lgbm"})
             print(f"  {label:15s} {fname:7s} r={sc.pearson:.4f} auprc={sc.auprc:.3f}",
                   flush=True)
 
