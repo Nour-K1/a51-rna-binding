@@ -35,7 +35,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from a51_rna_binding.data import load_interactions, load_proteins, noise_ceiling  # noqa: E402
 from a51_rna_binding.splits import all_splits  # noqa: E402
 from a51_rna_binding import rungs as R  # noqa: E402
-from a51_rna_binding.models import lgbm_fit_predict  # noqa: E402
+from a51_rna_binding.models import _inner_split, lgbm_fit_predict  # noqa: E402
 from a51_rna_binding.evaluate import score_predictions, pearson  # noqa: E402
 
 EPS = 1e-6
@@ -47,12 +47,10 @@ TUNED = dict(num_leaves=63, learning_rate=0.02, min_child_samples=40,
 def tuned_fit_predict(seed: int = 0):
     import lightgbm as lgb
 
-    def f(Xtr, ytr, Xte):
-        rng = np.random.default_rng(0)
-        n = len(Xtr)
-        perm = rng.permutation(n)
-        nv = max(200, int(0.15 * n))
-        val, sub = perm[:nv], perm[nv:]
+    def f(Xtr, ytr, Xte, groups=None):
+        # grouped like the outer split: a row-random inner slice puts the same
+        # RNA site in both the fitting and the early-stopping halves
+        val, sub = _inner_split(len(Xtr), groups, seed=0)
         m = lgb.LGBMRegressor(random_state=seed, n_jobs=-1, verbose=-1,
                               subsample_freq=1, **TUNED)
         m.fit(Xtr[sub], ytr[sub], eval_set=[(Xtr[val], ytr[val])],
@@ -85,6 +83,7 @@ def main() -> None:
     X, _ = R.build(df, "L1_structure", {"rbp_table": load_proteins()},
                    protein_mode="columns")
     y = df["y"].to_numpy()
+    site = df["site"].to_numpy()
     y_raw, binder = df["y_raw"].to_numpy(), df["binder"].to_numpy()
     splits = all_splits(df)
 
@@ -98,7 +97,8 @@ def main() -> None:
             resid = y - c * log_pfold
             oof_p, oof_i = [], []
             for tr, te in split.folds:
-                pred = tuned_fit_predict()(X[tr], resid[tr], X[te])
+                pred = tuned_fit_predict()(X[tr], resid[tr], X[te],
+                                           groups=site[tr])
                 oof_p.append(pred + c * log_pfold[te])
                 oof_i.append(te)
             idx, pred = np.concatenate(oof_i), np.concatenate(oof_p)

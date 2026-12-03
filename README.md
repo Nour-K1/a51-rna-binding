@@ -32,7 +32,7 @@ the numbers. Everything regenerates at a fixed seed.
 | 3b | **Which structure** | Twelve aggregate shape descriptors, not the positional encoding | `run_feature_families.py` | `feature_families.csv`, `scalar_ablation.csv` |
 | 4 | **RNA language models** | All 13 RNA-FM layers lose to counting 4-mers | `sweep_rnafm_layers.py` | `rnafm_layers.csv` |
 | 5 | **RibonanzaNet** | Neither its hidden states nor its reactivity heads help | `compute_chemical.py` | `ablation_ribonanza.csv`, `ablation_chemical.csv` |
-| 6 | **Thermodynamics as a model term** | Optimal coefficient is 0: the library was designed to fold | `run_thermo_term.py` | `thermo_term.csv` |
+| 6 | **Thermodynamics as a model term** | No coefficient beats 0 by more than noise: the library was designed to fold | `run_thermo_term.py` | `thermo_term.csv` |
 | 7 | **Protein side** | ESM-2 has the geometry right and still destroys transfer | `run_lopo.py`, `run_network_guided.py` | `lopo.csv`, `network_guided.csv` |
 | 8 | **Architectures** | Trees beat CNN, GNN and MLP on correlation, on matched folds | `run_cnn.py`, `run_gnn.py`, `run_mlp.py` | `cnn_*.csv`, `gnn.csv`, `mlp.csv`, `matched_folds_lgbm.csv` |
 | 9 | **Tuning** | Worth more than all six external sources combined | `tune_gbm.py` | `tuned_eval.csv` |
@@ -136,7 +136,7 @@ nothing: folding energy per nucleotide already carried that information.
 | RNA-FM | **all 13 layers swept**; bare and construct context | best layer 0.434 vs 0.523 for k-mers |
 | RibonanzaNet embeddings | 11.4M-parameter chemical-mapping model | 0.333 alone, −0.035 added |
 | RibonanzaNet reactivity | its own DMS and 2A3 prediction heads | −0.024 / −0.016 |
-| Thermodynamics as a model term | label offset by c·log P(fold) | optimal c = 0 everywhere |
+| Thermodynamics as a model term | label offset by c·log P(fold) | best c within 0.002 of c = 0; c ≥ 1 clearly hurts |
 | ESM-2 protein embedding | mean-pooled residue states | PP7 transfer 0.479 → **0.000** |
 
 Two of these have clean explanations. `log P(fold)` correlates **0.07** with the label

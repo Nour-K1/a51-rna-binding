@@ -313,7 +313,7 @@ def build():
         ["RibonanzaNet reactivity", "predicted DMS and 2A3 per-nucleotide reactivity", "−0.024 site, "
          "−0.016 cluster"],
         ["Folding term in the model", "label offset by c·log P(fold), coefficient fitted on training "
-         "folds", "optimal c = 0 on every split"],
+         "folds", "no c beats 0 by more than 0.002; c ≥ 1 clearly hurts"],
         ["ESM-2 protein embedding", "mean-pooled residue states, reduced to 2 components",
          "LOPO → PP7 falls from 0.479 to 0.000"],
         ["Network propagation", "label propagation along RNA–RNA similarity, training labels only",
@@ -326,6 +326,13 @@ def build():
         "with the label, with mean −0.81 and standard deviation 0.70. The library consists of designed "
         "hairpins selected to adopt their intended structure, so folding probability is close to "
         "constant and carries little discriminative information.", BODY))
+    s.append(Paragraph(
+        "Stated precisely, because an earlier version of this report overstated it: the best "
+        "coefficient is not exactly zero on every split. On two of the four it is 0.25, but by "
+        "0.0011 and 0.0002 — far inside the bootstrap interval on these splits — while on the other "
+        "two zero wins. What the sweep supports is that the term buys nothing, not that its optimum "
+        "is identically zero. Beyond c = 1 every split degrades, and by c = 4 the loss is 0.03 to "
+        "0.09.", BODY))
     s.append(Paragraph(
         "ESM-2 reproduces the known protein relationships correctly — cosine similarity MS2–Qβ 0.9897, "
         "PP7–Qβ 0.9712, PP7–MS2 0.9625, matching the rank order of sequence identity (0.293, 0.241, "
