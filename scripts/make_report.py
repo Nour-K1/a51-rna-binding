@@ -11,7 +11,8 @@ from reportlab.platypus import (
     Table, TableStyle,
 )
 
-OUT = Path("/Users/nourkanaan/Downloads/a51-rna-binding/A51_Benchmark_Report.pdf")
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "A51_Benchmark_Report.pdf"
 
 TEAL = colors.HexColor("#17818E")
 DARK = colors.HexColor("#123B46")
