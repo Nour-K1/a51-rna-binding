@@ -39,7 +39,7 @@ the numbers. Everything regenerates at a fixed seed.
 | 9b | **Is it physical?** | The gain concentrates where the mutation changed the fold, and the biology is in the raw rates | `make_story_tables.py` | `localisation.csv`, `design_family_binders.csv` |
 | 10 | **What it learned** | Loop dominates; each protein has its own profile; we gain specificity over the baseline, not just overall r | `run_attribution.py`, `run_specificity.py`, `run_specificity_baseline.py` | `attribution_*.csv`, `specificity.csv`, `specificity_baseline.csv` |
 | 11 | **Where to trust it** | Folding energy predicts error; retaining 30% cuts error by 30% | `run_confidence.py`, `run_calibration.py` | `confidence*.csv`, `calibration.csv` |
-| 11b | **Objective and scope** | A classifier beats the regressor at binder ranking; per-protein models add AUPRC; pruning features changes nothing | `run_classifier.py`, `run_per_protein.py` | `classifier.csv`, `per_protein.csv`, `feature_pruning.csv` |
+| 11b | **Objective and scope** | A classifier beats the regressor at binder ranking; per-protein models add AUPRC; pruning features changes nothing | `run_classifier.py`, `run_per_protein.py`, `run_feature_pruning.py` | `classifier.csv`, `per_protein.csv`, `feature_pruning.csv` |
 | 12 | **Design** | Validated orthogonality calls, then candidates inside the validated band; foldability guides trust, not selection | `run_ortho_by_novelty.py`, `run_design_motif.py` | `ortho_by_novelty.csv`, `design_validated.csv`, `design_confidence_filter.csv` |
 
 ---
@@ -206,8 +206,8 @@ bindability.
 
 The regressor compresses the dynamic range by 52%, which costs it on the question a
 bench scientist asks. A classifier trained on the same features to predict
-P(rscore > 3.5) reaches **AUPRC 0.297** against the regressor's 0.217 on S1, and
-0.236 against 0.159 on S2 (`classifier.csv`). Fitting one model per protein leaves
+P(rscore > 3.5) reaches **AUPRC 0.302** against the regressor's 0.217 on S1, and
+0.256 against 0.157 on S2 (`classifier.csv`). Fitting one model per protein leaves
 correlation unchanged and adds 0.029 AUPRC on S1 and 0.028 on S2, but only 0.006 on
 S3 — the split where a per-protein model has least training data to work with
 (`per_protein.csv`). Explicitly
@@ -305,6 +305,7 @@ uv venv --python 3.11 && uv pip install -r requirements.txt
 .venv/bin/python scripts/run_ablation.py --models lgbm
 .venv/bin/python scripts/make_story_tables.py          # the tables behind sections 1, 2 and 6
 .venv/bin/python scripts/run_specificity_baseline.py   # CNN specificity, on matched folds
+.venv/bin/python scripts/run_feature_pruning.py        # does dropping dead columns change anything
 .venv/bin/python -m pytest tests/ -q      # 13 tests
 .venv/bin/python scripts/make_report.py   # regenerates the PDF from the tables
 ```

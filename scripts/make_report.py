@@ -308,10 +308,10 @@ def build():
          "Boltzmann probability of designed fold", "−0.004 site, +0.011 cluster"],
         ["RNA-FM", "12-layer RNA language model; all 13 hidden layers swept; bare sequence and "
          "construct-context variants", "best layer 4 = 0.434 standalone, against 0.523 for k-mer counts"],
-        ["RibonanzaNet", "chemical-mapping model, 11.4M parameters, hidden states", "0.333 standalone; "
-         "−0.035 added to L1"],
-        ["RibonanzaNet reactivity", "predicted DMS and 2A3 per-nucleotide reactivity", "−0.024 site, "
-         "−0.016 cluster"],
+        ["RibonanzaNet", "chemical-mapping model, 11.4M parameters, hidden states", "0.331 standalone; "
+         "−0.036 added to L1"],
+        ["RibonanzaNet reactivity", "predicted DMS and 2A3 per-nucleotide reactivity", "−0.021 site, "
+         "−0.021 cluster"],
         ["Folding term in the model", "label offset by c·log P(fold), coefficient fitted on training "
          "folds", "no c beats 0 by more than 0.002; c ≥ 1 clearly hurts"],
         ["ESM-2 protein embedding", "mean-pooled residue states, reduced to 2 components",
@@ -512,7 +512,7 @@ def build():
             ["LightGBM + L1", "0.5425", "0.2826", "0.2174"],
             ["LightGBM + L1, tuned", "<b>0.5470</b>", "<b>0.2893</b>", "0.2147"],
             ["LightGBM + L1, per protein", "0.5413", "0.2725", "0.2405"],
-            ["binder classifier", "\u2014", "0.2031", "<b>0.2973</b>"]]
+            ["binder classifier", "\u2014", "0.2034", "<b>0.3025</b>"]]
     s.append(table(rows, [34, 22, 22, 22], align_right=(1, 2, 3)))
     s.append(Spacer(1, 4))
     s.append(Paragraph(

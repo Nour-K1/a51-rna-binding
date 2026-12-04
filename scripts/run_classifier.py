@@ -49,6 +49,7 @@ def main() -> None:
     y = df["y"].to_numpy()
     y_raw = df["y_raw"].to_numpy()
     binder = df["binder"].to_numpy()
+    site = df["site"].to_numpy()
     splits = all_splits(df)
 
     print(f"rung={args.rung}  features={X.shape[1]}  base binder rate={binder.mean():.3f}\n")
@@ -63,7 +64,8 @@ def main() -> None:
             for tr, te in split.folds:
                 # the classifier thresholds the RAW label, so hand it raw
                 target = y_raw if label == "classifier" else y
-                oof_p.append(fn(X[tr], target[tr], X[te]))
+                # grouped early-stopping slice, like every other fit here
+                oof_p.append(fn(X[tr], target[tr], X[te], groups=site[tr]))
                 oof_i.append(te)
             idx, pred = np.concatenate(oof_i), np.concatenate(oof_p)
             b = binder[idx]
