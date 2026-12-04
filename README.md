@@ -29,7 +29,7 @@ the numbers. Everything regenerates at a fixed seed.
 | 2 | **Build honest splits** | Six splits; S2's 3-edit separation verified at 0.0% vs 84.2% on S1 | `splits.py`, `make_story_tables.py` | `split_coverage.csv`, `clustering.csv` |
 | 2b | **Measure the leak** | Inflation rises with capacity and plateaus near 0.035, because the proteins agree far less than replicates do | `make_story_tables.py` | `leakage_by_capacity.csv`, `cross_protein.csv`, `promiscuity.csv` |
 | 3 | **Ablation ladder** | Only structure helps; four external rungs are flat or negative | `run_ablation.py` | `ablation_full_lgbm.csv` |
-| 3b | **Which structure** | Twelve aggregate shape descriptors, not the positional encoding | `run_feature_families.py` | `feature_families.csv`, `scalar_ablation.csv` |
+| 3b | **Which structure** | Twelve aggregate shape descriptors, not the positional encoding | `run_feature_families.py`, `run_scalar_ablation.py` | `feature_families.csv`, `scalar_ablation.csv` |
 | 4 | **RNA language models** | All 13 RNA-FM layers lose to counting 4-mers | `sweep_rnafm_layers.py` | `rnafm_layers.csv` |
 | 5 | **RibonanzaNet** | Neither its hidden states nor its reactivity heads help | `compute_chemical.py` | `ablation_ribonanza.csv`, `ablation_chemical.csv` |
 | 6 | **Thermodynamics as a model term** | No coefficient beats 0 by more than noise: the library was designed to fold | `run_thermo_term.py` | `thermo_term.csv` |
@@ -302,10 +302,27 @@ uv venv --python 3.11 && uv pip install -r requirements.txt
 .venv/bin/python scripts/compute_ensemble.py
 .venv/bin/python scripts/compute_embeddings.py
 .venv/bin/python scripts/compute_chemical.py
-.venv/bin/python scripts/run_ablation.py --models lgbm
+# the ablation ladder, and the two variants cited separately. --out matters:
+# without it every run writes to results/tables/ablation.csv
+.venv/bin/python scripts/run_ablation.py --models lgbm \
+    --rungs L0_sequence L1_structure L1b_structure_plus L2_ensemble L3_rnalm L4_chemical \
+    --out results/tables/ablation_full_lgbm.csv
+.venv/bin/python scripts/run_ablation.py --models lgbm \
+    --rungs L3_rnalm L3_rnalm_only --rnalm-cache cache/ribonanzanet.npz \
+    --out results/tables/ablation_ribonanza.csv
+.venv/bin/python scripts/run_ablation.py --models lgbm \
+    --rungs L1_structure L4_chemical L4_chemical_only L4_full \
+    --out results/tables/ablation_chemical.csv
+
+# the deep baselines (slow; --max-folds 3 by default, which is why the
+# like-for-like comparison uses matched_folds_lgbm.csv)
+.venv/bin/python scripts/run_cnn.py --no-structure --out results/tables/cnn_sequence.csv
+.venv/bin/python scripts/run_cnn.py --out results/tables/cnn_structure.csv
+
 .venv/bin/python scripts/make_story_tables.py          # the tables behind sections 1, 2 and 6
 .venv/bin/python scripts/run_specificity_baseline.py   # CNN specificity, on matched folds
 .venv/bin/python scripts/run_feature_pruning.py        # does dropping dead columns change anything
+.venv/bin/python scripts/run_scalar_ablation.py        # leave-one-out over the twelve descriptors
 .venv/bin/python -m pytest tests/ -q      # 13 tests
 .venv/bin/python scripts/make_report.py   # regenerates the PDF from the tables
 ```
